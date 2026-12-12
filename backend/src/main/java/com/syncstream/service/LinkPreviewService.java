@@ -10,6 +10,7 @@ import org.jsoup.nodes.Document;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
@@ -99,7 +100,7 @@ public class LinkPreviewService {
             
             // Handle relative image URLs
             if (imageUrl != null && !imageUrl.startsWith("http")) {
-                URL url = new URL(urlString);
+                URL url = URI.create(urlString).toURL();
                 String baseUrl = url.getProtocol() + "://" + url.getHost();
                 imageUrl = imageUrl.startsWith("/") ? baseUrl + imageUrl : baseUrl + "/" + imageUrl;
             }
