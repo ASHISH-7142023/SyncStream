@@ -334,7 +334,7 @@ const LoginPage: React.FC = () => {
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-[#e2e8f0] mb-2" htmlFor="email">Email Address</label>
+              <label className="block text-sm font-medium text-[#e2e8f0] mb-2" htmlFor="email">Email or Username</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <svg className="h-5 w-5 text-[#94a3b8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -342,10 +342,10 @@ const LoginPage: React.FC = () => {
                   </svg>
                 </div>
                 <input 
-                  type="email"
+                  type="text"
                   id="email" 
                   name="email" 
-                  placeholder="john.doe@example.com" 
+                  placeholder="username or john.doe@example.com" 
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}

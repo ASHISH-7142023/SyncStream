@@ -31,6 +31,7 @@ export const useWebRTC = ({ roomId, userId, username, getStompClient, sendWebRtc
   const localStreamRef = useRef<MediaStream | null>(null);
   const peersRef = useRef<Record<string, RTCPeerConnection>>({});
   const subRef = useRef<any>(null);
+  const handleSignalRef = useRef<(signal: WebRtcSignal) => Promise<void>>(async () => {});
 
   // Set up local stream
   const startCall = useCallback(async (videoOffByDefault: boolean = false) => {
@@ -49,7 +50,7 @@ export const useWebRTC = ({ roomId, userId, username, getStompClient, sendWebRtc
         // Subscribe to incoming WebRTC signals
         subRef.current = client.subscribe(`/topic/rooms/${roomId}/webrtc`, (message) => {
           const signal: WebRtcSignal = JSON.parse(message.body);
-          handleSignal(signal);
+          handleSignalRef.current(signal);
         });
 
         // Broadcast join message
@@ -300,6 +301,8 @@ export const useWebRTC = ({ roomId, userId, username, getStompClient, sendWebRtc
       console.error('Error handling WebRTC signal', e);
     }
   };
+
+  handleSignalRef.current = handleSignal;
 
   // Cleanup on unmount
   useEffect(() => {

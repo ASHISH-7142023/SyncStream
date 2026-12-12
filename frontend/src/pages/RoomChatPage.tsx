@@ -89,7 +89,7 @@ interface RoomDetails {
 }
 
 const markdownComponents: any = {
-  code({node, inline, className, children, ...props}: any) {
+  code({_node, inline, className, children, ...props}: any) {
     const match = /language-(\w+)/.exec(className || '')
     return !inline && match ? (
       <SyntaxHighlighter
@@ -106,13 +106,13 @@ const markdownComponents: any = {
       </code>
     )
   },
-  a: ({node, ...props}: any) => {
+  a: ({_node, ...props}: any) => {
     if (props.href?.startsWith('#mention-')) {
       return <span className="font-semibold text-brand-400 bg-brand-500/20 px-1.5 py-0.5 rounded-md text-sm">{props.children}</span>;
     }
     return <a {...props} className="text-[#a78bfa] hover:underline" />;
   },
-  img: ({node, ...props}: any) => {
+  img: ({_node, ...props}: any) => {
     // Check if this is a custom emoji image (we render them with relative API path)
     if (props.src?.startsWith('/api/files/download/')) {
       return <img {...props} className="inline-block w-6 h-6 object-contain align-middle mx-0.5" title={`:${props.alt}:`} />;
@@ -384,7 +384,11 @@ const RoomChatPage: React.FC = () => {
   }, [room?.isVoiceChannel, inCall, startCall]);
 
   // Scroll to bottom
-  const roomMessages = (roomId && messages[roomId]) || [];
+  const roomMessages = React.useMemo(() => (roomId && messages[roomId]) || [], [roomId, messages]);
+  const decryptedMessagesRef = useRef<Record<string, string>>({});
+  useEffect(() => {
+    decryptedMessagesRef.current = decryptedMessages;
+  }, [decryptedMessages]);
 
   const galleryImages = React.useMemo<GalleryImage[]>(() => {
     return roomMessages
@@ -432,25 +436,25 @@ const RoomChatPage: React.FC = () => {
 
   useEffect(() => {
     if (!sharedSecret) return;
-    const newDecrypted = { ...decryptedMessages };
+    const newDecrypted: Record<string, string> = {};
     let hasChanges = false;
     
     const decryptAll = async () => {
       const { cryptoService } = await import('../services/cryptoService');
       for (const msg of roomMessages) {
-        if (msg.content?.startsWith('E2EE:') && !newDecrypted[msg.id || msg.sequenceNumber]) {
+        if (msg.content?.startsWith('E2EE:') && !decryptedMessagesRef.current[msg.id || msg.sequenceNumber]) {
            try {
              const decrypted = await cryptoService.decryptMessage(msg.content, sharedSecret);
              newDecrypted[msg.id || msg.sequenceNumber] = decrypted;
              hasChanges = true;
-           } catch (e) {
+           } catch {
              newDecrypted[msg.id || msg.sequenceNumber] = '🔒 (Decryption failed)';
              hasChanges = true;
            }
         }
       }
       if (hasChanges) {
-        setDecryptedMessages(newDecrypted);
+        setDecryptedMessages((prev) => ({ ...prev, ...newDecrypted }));
       }
     };
     decryptAll();

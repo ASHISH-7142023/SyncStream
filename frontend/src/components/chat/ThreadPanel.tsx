@@ -15,7 +15,7 @@ interface ThreadPanelProps {
 }
 
 const markdownComponents: any = {
-  code({node, inline, className, children, ...props}: any) {
+  code({_node, inline, className, children, ...props}: any) {
     const match = /language-(\w+)/.exec(className || '')
     return !inline && match ? (
       <SyntaxHighlighter
@@ -32,7 +32,7 @@ const markdownComponents: any = {
       </code>
     )
   },
-  a: ({node, ...props}: any) => {
+  a: ({_node, ...props}: any) => {
     if (props.href?.startsWith('#mention-')) {
       return <span className="font-semibold text-brand-400 bg-brand-500/20 px-1.5 py-0.5 rounded-md text-sm">{props.children}</span>;
     }

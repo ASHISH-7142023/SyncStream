@@ -13,7 +13,7 @@ export const useHealthCheck = (pollingIntervalMs: number = 10000) => {
         if (mounted) {
           setIsBackendOnline(true);
         }
-      } catch (error) {
+      } catch {
         if (mounted) {
           setIsBackendOnline(false);
         }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../ui/Modal';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -42,15 +42,7 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
   const [newRolePerms, setNewRolePerms] = useState<string[]>([]);
   const availablePerms = ['PIN_MESSAGES', 'MUTE_USERS', 'READ_ONLY', 'MANAGE_WEBHOOKS'];
 
-  useEffect(() => {
-    if (isOpen && activeTab === 'webhooks') {
-      fetchWebhooks();
-    } else if (isOpen && activeTab === 'members') {
-      fetchMembers();
-    }
-  }, [isOpen, activeTab]);
-
-  const fetchMembers = async () => {
+  const fetchMembers = useCallback(async () => {
     setLoadingMembers(true);
     try {
       const res = await api.get(`/api/rooms/${room.id}/members/details`);
@@ -60,7 +52,27 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
     } finally {
       setLoadingMembers(false);
     }
-  };
+  }, [room.id]);
+
+  const fetchWebhooks = useCallback(async () => {
+    setLoadingWebhooks(true);
+    try {
+      const res = await api.get(`/api/rooms/${room.id}/webhooks`);
+      setWebhooks(res.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingWebhooks(false);
+    }
+  }, [room.id]);
+
+  useEffect(() => {
+    if (isOpen && activeTab === 'webhooks') {
+      fetchWebhooks();
+    } else if (isOpen && activeTab === 'members') {
+      fetchMembers();
+    }
+  }, [isOpen, activeTab, fetchWebhooks, fetchMembers]);
 
   const assignRole = async (userId: string, roleId: string) => {
     try {
@@ -93,18 +105,6 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
     } catch (err) {
       console.error(err);
       alert('Failed to ban user: ' + (err as any).response?.data?.message || 'Unknown error');
-    }
-  };
-
-  const fetchWebhooks = async () => {
-    setLoadingWebhooks(true);
-    try {
-      const res = await api.get(`/api/rooms/${room.id}/webhooks`);
-      setWebhooks(res.data);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoadingWebhooks(false);
     }
   };
 

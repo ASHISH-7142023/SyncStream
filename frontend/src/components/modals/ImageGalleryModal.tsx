@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 export interface GalleryImage {
   id: string;
@@ -15,10 +15,10 @@ interface ImageGalleryModalProps {
   onClose: () => void;
 }
 
-export /**
+/**
  * Fullscreen lightbox for viewing high-resolution message images.
  */
-const ImageGalleryModal: React.FC<ImageGalleryModalProps> = ({
+export const ImageGalleryModal: React.FC<ImageGalleryModalProps> = ({
   images,
   initialIndex,
   isOpen,
@@ -31,6 +31,14 @@ const ImageGalleryModal: React.FC<ImageGalleryModalProps> = ({
       setCurrentIndex(initialIndex);
     }
   }, [isOpen, initialIndex]);
+
+  const handlePrev = useCallback(() => {
+    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1));
+  }, [images.length]);
+
+  const handleNext = useCallback(() => {
+    setCurrentIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0));
+  }, [images.length]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -45,17 +53,9 @@ const ImageGalleryModal: React.FC<ImageGalleryModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, currentIndex, images.length]);
+  }, [isOpen, onClose, handlePrev, handleNext]);
 
   if (!isOpen || images.length === 0) return null;
-
-  const handlePrev = () => {
-    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1));
-  };
-
-  const handleNext = () => {
-    setCurrentIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0));
-  };
 
   const currentImage = images[currentIndex];
 

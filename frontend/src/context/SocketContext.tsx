@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { Client } from '@stomp/stompjs';
 import type { IMessage } from '@stomp/stompjs';
@@ -137,11 +137,33 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const activeRoomsRef = useRef<Set<string>>(new Set());
   const subscriptionsRef = useRef<Record<string, any>>({}); // topic -> subscription object
   const messagesRef = useRef<Record<string, ChatMessage[]>>({}); // keep mutable ref of messages to avoid closures
+  const userRef = useRef(user);
+  const connectionStatusRef = useRef<ConnectionStatus>(connectionStatus);
+  const messagePagesRef = useRef<Record<string, number>>(messagePages);
+  const hasMoreMessagesRef = useRef<Record<string, boolean>>(hasMoreMessages);
+  const loadedRoomsRef = useRef<Set<string>>(new Set());
+  const loadingRoomsRef = useRef<Set<string>>(new Set());
 
-  // Keep ref up to date
+  // Keep refs up to date
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  useEffect(() => {
+    connectionStatusRef.current = connectionStatus;
+  }, [connectionStatus]);
+
+  useEffect(() => {
+    messagePagesRef.current = messagePages;
+  }, [messagePages]);
+
+  useEffect(() => {
+    hasMoreMessagesRef.current = hasMoreMessages;
+  }, [hasMoreMessages]);
 
   const connectSocket = () => {
     if (clientRef.current && clientRef.current.active) return;
@@ -214,7 +236,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     client.activate();
   };
 
-  const disconnectSocket = () => {
+  const disconnectSocket = useCallback(() => {
     if (clientRef.current) {
       // Unsubscribe all
       Object.keys(subscriptionsRef.current).forEach((topic) => {
@@ -225,8 +247,10 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       clientRef.current.deactivate();
       clientRef.current = null;
     }
+    loadedRoomsRef.current.clear();
+    loadingRoomsRef.current.clear();
     setConnectionStatus('DISCONNECTED');
-  };
+  }, []);
 
   // Connect / Disconnect WebSocket based on Auth state
   useEffect(() => {
@@ -242,7 +266,22 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, token]);
 
-  const subscribeToRoom = (client: Client, roomId: string) => {
+  useEffect(() => {
+    if (connectionStatus !== 'CONNECTED') return;
+
+    const interval = setInterval(() => {
+      if (clientRef.current && clientRef.current.connected) {
+        clientRef.current.publish({
+          destination: '/app/presence/heartbeat',
+          body: '{}',
+        });
+      }
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, [connectionStatus]);
+
+  const subscribeToRoom = useCallback((client: Client, roomId: string) => {
     const chatTopic = `/topic/rooms/${roomId}`;
     const typingTopic = `/topic/rooms/${roomId}/typing`;
     const readsTopic = `/topic/rooms/${roomId}/reads`;
@@ -285,7 +324,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
           // Update unread count if it's not our own message and we're not currently looking at this room
           // (assuming if we are at the bottom of the room, read receipts will naturally clear it)
-          if (chatMsg.senderId !== user?.id) {
+          if (chatMsg.senderId !== userRef.current?.id) {
             playNotificationSound();
             setUnreadRoomCounts(prev => ({
               ...prev,
@@ -345,9 +384,9 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       });
       subscriptionsRef.current[readsTopic] = readsSub;
     }
-  };
+  }, []);
 
-  const syncMissedMessages = async (roomId: string) => {
+  const syncMissedMessages = useCallback(async (roomId: string) => {
     const currentRoomMsgs = messagesRef.current[roomId] || [];
     if (currentRoomMsgs.length === 0) return;
 
@@ -390,9 +429,9 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     } catch (e) {
       console.error('Failed to sync missed messages', e);
     }
-  };
+  }, []);
 
-  const fetchRoomPresence = async (roomId: string) => {
+  const fetchRoomPresence = useCallback(async (roomId: string) => {
     try {
       const response = await api.get(`/api/rooms/${roomId}/presence`);
       const presenceData = response.data;
@@ -403,9 +442,9 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     } catch (e) {
       console.error('Failed to fetch room presence', e);
     }
-  };
+  }, []);
 
-  const fetchReadReceipts = async (roomId: string) => {
+  const fetchReadReceipts = useCallback(async (roomId: string) => {
     try {
       const response = await api.get(`/api/rooms/${roomId}/reads`);
       const receipts = response.data; // List<ReadReceiptDto>
@@ -422,18 +461,18 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     } catch (e) {
       console.error('Failed to fetch read receipts', e);
     }
-  };
+  }, []);
 
-  const joinRoom = (roomId: string) => {
+  const joinRoom = useCallback((roomId: string) => {
     activeRoomsRef.current.add(roomId);
-    if (clientRef.current && clientRef.current.active) {
+    if (clientRef.current && clientRef.current.connected) {
       subscribeToRoom(clientRef.current, roomId);
       fetchRoomPresence(roomId);
       fetchReadReceipts(roomId);
     }
-  };
+  }, [subscribeToRoom, fetchRoomPresence, fetchReadReceipts]);
 
-  const leaveRoom = (roomId: string) => {
+  const leaveRoom = useCallback((roomId: string) => {
     activeRoomsRef.current.delete(roomId);
     
     // Unsubscribe from STOMP topics
@@ -441,27 +480,26 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     const typingTopic = `/topic/rooms/${roomId}/typing`;
     const readsTopic = `/topic/rooms/${roomId}/reads`;
 
-    if (subscriptionsRef.current[chatTopic]) {
-      subscriptionsRef.current[chatTopic].unsubscribe();
-      delete subscriptionsRef.current[chatTopic];
-    }
-    if (subscriptionsRef.current[typingTopic]) {
-      subscriptionsRef.current[typingTopic].unsubscribe();
-      delete subscriptionsRef.current[typingTopic];
-    }
-    if (subscriptionsRef.current[readsTopic]) {
-      subscriptionsRef.current[readsTopic].unsubscribe();
-      delete subscriptionsRef.current[readsTopic];
-    }
-  };
+    [chatTopic, typingTopic, readsTopic].forEach((topic) => {
+      if (subscriptionsRef.current[topic]) {
+        try {
+          subscriptionsRef.current[topic].unsubscribe();
+        } catch {
+          // Ignore unsubscribe errors if STOMP is already disconnected
+        }
+        delete subscriptionsRef.current[topic];
+      }
+    });
+  }, []);
 
-  const sendMessage = (roomId: string, content: string, clientMessageId: string, parentId?: string, attachmentData?: any, isVanishMode?: boolean, gameData?: any) => {
-    if (!clientRef.current || connectionStatus !== 'CONNECTED') {
+  const sendMessage = useCallback((roomId: string, content: string, clientMessageId: string, parentId?: string, attachmentData?: any, isVanishMode?: boolean, gameData?: any) => {
+    const currentUser = userRef.current;
+    if (!clientRef.current || connectionStatusRef.current !== 'CONNECTED') {
       // Append as failed message locally
       const failedMsg: ChatMessage = {
         roomId,
-        senderId: user?.id || 'me',
-        senderName: user?.username || 'me',
+        senderId: currentUser?.id || 'me',
+        senderName: currentUser?.username || 'me',
         content,
         messageType: 'TEXT',
         createdAt: new Date().toISOString(),
@@ -493,8 +531,8 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     // Append as sending message locally
     const sendingMsg: ChatMessage = {
       roomId,
-      senderId: user?.id || 'me',
-      senderName: user?.username || 'me',
+      senderId: currentUser?.id || 'me',
+      senderName: currentUser?.username || 'me',
       content,
       messageType: 'TEXT',
       createdAt: new Date().toISOString(),
@@ -541,64 +579,64 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         }),
       }),
     });
-  };
+  }, []);
 
-  const sendReaction = (roomId: string, messageId: string, emoji: string, active: boolean) => {
-    if (!clientRef.current || connectionStatus !== 'CONNECTED') return;
+  const sendReaction = useCallback((roomId: string, messageId: string, emoji: string, active: boolean) => {
+    if (!clientRef.current || connectionStatusRef.current !== 'CONNECTED') return;
 
     clientRef.current.publish({
       destination: `/app/rooms/${roomId}/reactions`,
       body: JSON.stringify({ messageId, emoji, active }),
     });
-  };
+  }, []);
 
-  const sendPollVote = (roomId: string, messageId: string, optionIndex: number) => {
-    if (!clientRef.current || connectionStatus !== 'CONNECTED') return;
+  const sendPollVote = useCallback((roomId: string, messageId: string, optionIndex: number) => {
+    if (!clientRef.current || connectionStatusRef.current !== 'CONNECTED') return;
 
     clientRef.current.publish({
       destination: `/app/rooms/${roomId}/polls/vote`,
       body: JSON.stringify({ messageId, optionIndex }),
     });
-  };
+  }, []);
 
-  const editMessage = (roomId: string, messageId: string, content: string) => {
-    if (!clientRef.current || connectionStatus !== 'CONNECTED') return;
+  const editMessage = useCallback((roomId: string, messageId: string, content: string) => {
+    if (!clientRef.current || connectionStatusRef.current !== 'CONNECTED') return;
 
     clientRef.current.publish({
       destination: `/app/rooms/${roomId}/message/edit`,
       body: JSON.stringify({ messageId, content }),
     });
-  };
+  }, []);
 
-  const deleteMessage = (roomId: string, messageId: string) => {
-    if (!clientRef.current || connectionStatus !== 'CONNECTED') return;
+  const deleteMessage = useCallback((roomId: string, messageId: string) => {
+    if (!clientRef.current || connectionStatusRef.current !== 'CONNECTED') return;
 
     clientRef.current.publish({
       destination: `/app/rooms/${roomId}/message/delete`,
       body: JSON.stringify({ messageId }),
     });
-  };
+  }, []);
 
-  const sendTyping = (roomId: string, isTyping: boolean) => {
+  const sendTyping = useCallback((roomId: string, isTyping: boolean) => {
     if (clientRef.current?.connected) {
       clientRef.current.publish({
         destination: `/app/rooms/${roomId}/typing`,
         body: JSON.stringify({ isTyping }),
       });
     }
-  };
+  }, []);
 
-  const sendGameMove = (roomId: string, messageId: string, cellIndex: number) => {
+  const sendGameMove = useCallback((roomId: string, messageId: string, cellIndex: number) => {
     if (clientRef.current?.connected) {
       clientRef.current.publish({
         destination: `/app/rooms/${roomId}/game/move`,
         body: JSON.stringify({ messageId, cellIndex }),
       });
     }
-  };
+  }, []);
 
-  const subscribeToWhiteboard = (roomId: string, callback: (action: WhiteboardAction) => void) => {
-    if (!clientRef.current || connectionStatus !== 'CONNECTED') return () => {};
+  const subscribeToWhiteboard = useCallback((roomId: string, callback: (action: WhiteboardAction) => void) => {
+    if (!clientRef.current || connectionStatusRef.current !== 'CONNECTED') return () => {};
 
     const subscription = clientRef.current.subscribe(
       `/topic/room.${roomId}.whiteboard`,
@@ -611,19 +649,20 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     return () => {
       subscription.unsubscribe();
     };
-  };
+  }, []);
 
-  const sendWhiteboardAction = (roomId: string, action: WhiteboardAction) => {
-    if (!clientRef.current || connectionStatus !== 'CONNECTED') return;
+  const sendWhiteboardAction = useCallback((roomId: string, action: WhiteboardAction) => {
+    if (!clientRef.current || connectionStatusRef.current !== 'CONNECTED') return;
 
     clientRef.current.publish({
       destination: `/app/room/${roomId}/whiteboard`,
       body: JSON.stringify(action),
     });
-  };
+  }, []);
 
-  const sendReadReceipt = (roomId: string, messageId: string) => {
-    if (clientRef.current && clientRef.current.active && user) {
+  const sendReadReceipt = useCallback((roomId: string, messageId: string) => {
+    const currentUser = userRef.current;
+    if (clientRef.current && clientRef.current.connected && currentUser) {
       // Local optimistic update
       setReadReceipts((prev) => {
         const roomReads = prev[roomId] || {};
@@ -631,7 +670,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
           ...prev,
           [roomId]: {
             ...roomReads,
-            [user.id]: { messageId, username: user.username },
+            [currentUser.id]: { messageId, username: currentUser.username },
           },
         };
       });
@@ -641,9 +680,9 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         body: JSON.stringify({ messageId }),
       });
     }
-  };
+  }, []);
 
-  const updateMessage = (roomId: string, messageId: string, updates: Partial<ChatMessage>) => {
+  const updateMessage = useCallback((roomId: string, messageId: string, updates: Partial<ChatMessage>) => {
     setMessages(prev => {
       const roomMsgs = prev[roomId] || [];
       return {
@@ -651,9 +690,9 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         [roomId]: roomMsgs.map(m => m.id === messageId ? { ...m, ...updates } : m)
       };
     });
-  };
+  }, []);
 
-  const sendWebRtcSignal = (signal: WebRtcSignal) => {
+  const sendWebRtcSignal = useCallback((signal: WebRtcSignal) => {
     if (clientRef.current && clientRef.current.connected) {
       clientRef.current.publish({
         destination: `/app/rooms/${signal.roomId}/webrtc`,
@@ -662,10 +701,11 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     } else {
       console.warn('Cannot send WebRTC signal, STOMP client disconnected');
     }
-  };
+  }, []);
 
-  const loadMessages = async (roomId: string) => {
-    if (messages[roomId] && messages[roomId].length > 0) return; // already loaded
+  const loadMessages = useCallback(async (roomId: string) => {
+    if (loadedRoomsRef.current.has(roomId) || loadingRoomsRef.current.has(roomId)) return;
+    loadingRoomsRef.current.add(roomId);
 
     try {
       const response = await api.get(`/api/rooms/${roomId}/messages`, {
@@ -686,15 +726,18 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
       setMessagePages((prev) => ({ ...prev, [roomId]: 0 }));
       setHasMoreMessages((prev) => ({ ...prev, [roomId]: !data.last }));
+      loadedRoomsRef.current.add(roomId);
     } catch (e) {
       console.error('Failed to load room messages', e);
+    } finally {
+      loadingRoomsRef.current.delete(roomId);
     }
-  };
+  }, []);
 
-  const loadMoreMessages = async (roomId: string) => {
-    if (!hasMoreMessages[roomId]) return;
+  const loadMoreMessages = useCallback(async (roomId: string) => {
+    if (!hasMoreMessagesRef.current[roomId]) return;
 
-    const nextPage = (messagePages[roomId] || 0) + 1;
+    const nextPage = (messagePagesRef.current[roomId] || 0) + 1;
 
     try {
       const response = await api.get(`/api/rooms/${roomId}/messages`, {
@@ -721,37 +764,64 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     } catch (e) {
       console.error('Failed to load more messages', e);
     }
-  };
+  }, []);
+
+  const getStompClient = useCallback(() => clientRef.current, []);
+
+  const contextValue = useMemo(() => ({
+    connectionStatus,
+    messages,
+    typingUsers,
+    presenceUsers,
+    joinRoom,
+    leaveRoom,
+    sendMessage,
+    sendReaction,
+    sendTyping,
+    sendGameMove,
+    updateMessage,
+    loadMessages,
+    hasMoreMessages,
+    loadMoreMessages,
+    getStompClient,
+    readReceipts,
+    sendReadReceipt,
+    sendWebRtcSignal,
+    editMessage,
+    deleteMessage,
+    unreadRoomCounts,
+    sendPollVote,
+    subscribeToWhiteboard,
+    sendWhiteboardAction,
+  }), [
+    connectionStatus,
+    messages,
+    typingUsers,
+    presenceUsers,
+    joinRoom,
+    leaveRoom,
+    sendMessage,
+    sendReaction,
+    sendTyping,
+    sendGameMove,
+    updateMessage,
+    loadMessages,
+    hasMoreMessages,
+    loadMoreMessages,
+    getStompClient,
+    readReceipts,
+    sendReadReceipt,
+    sendWebRtcSignal,
+    editMessage,
+    deleteMessage,
+    unreadRoomCounts,
+    sendPollVote,
+    subscribeToWhiteboard,
+    sendWhiteboardAction,
+  ]);
 
   return (
-    <SocketContext.Provider
-      value={{
-        connectionStatus,
-        messages,
-        typingUsers,
-        presenceUsers,
-        joinRoom,
-        leaveRoom,
-        sendMessage,
-        sendReaction,
-        sendTyping,
-        sendGameMove,
-        updateMessage,
-        loadMessages,
-        hasMoreMessages,
-        loadMoreMessages,
-        getStompClient: () => clientRef.current,
-        readReceipts,
-        sendReadReceipt,
-        sendWebRtcSignal,
-        editMessage,
-        deleteMessage,
-        unreadRoomCounts,
-        sendPollVote,
-        subscribeToWhiteboard,
-        sendWhiteboardAction
-      }}
-    >
+    <SocketContext.Provider value={contextValue}>
       {children}
     </SocketContext.Provider>
   );
