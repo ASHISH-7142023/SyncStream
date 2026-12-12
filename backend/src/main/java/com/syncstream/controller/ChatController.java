@@ -8,6 +8,7 @@ import com.syncstream.model.MessageType;
 import com.syncstream.model.User;
 import com.syncstream.pubsub.RedisMessagePublisher;
 import com.syncstream.service.MessageService;
+import com.syncstream.service.PresenceService;
 import com.syncstream.service.ReadReceiptService;
 import com.syncstream.service.RoomService;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +38,9 @@ public class ChatController {
 
     @Autowired
     private ReadReceiptService readReceiptService;
+
+    @Autowired
+    private PresenceService presenceService;
 
     @Autowired
     private RedisMessagePublisher redisMessagePublisher;
@@ -271,6 +275,14 @@ public class ChatController {
             redisMessagePublisher.publish("syncstream:room:" + roomId, updatedMessage);
         } catch (Exception e) {
             log.error("Failed to process game move", e);
+        }
+    }
+
+    @MessageMapping("/presence/heartbeat")
+    public void handlePresenceHeartbeat(Principal principal) {
+        User user = getUserFromPrincipal(principal);
+        if (user != null) {
+            presenceService.heartbeat(user.getId());
         }
     }
 

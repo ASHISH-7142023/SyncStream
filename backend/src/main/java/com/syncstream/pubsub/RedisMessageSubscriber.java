@@ -27,10 +27,17 @@ public class RedisMessageSubscriber {
     @Autowired
     private ObjectMapper objectMapper;
 
+    private String unwrapJson(String message) throws IOException {
+        if (message != null && message.startsWith("\"")) {
+            return objectMapper.readValue(message, String.class);
+        }
+        return message;
+    }
+
     public void handleRoomMessage(String message) {
         log.info("Received room message from Redis Pub/Sub: {}", message);
         try {
-            Message chatMessage = objectMapper.readValue(message, Message.class);
+            Message chatMessage = objectMapper.readValue(unwrapJson(message), Message.class);
             // Broadcast to STOMP clients subscribed to /topic/rooms/{roomId}
             messagingTemplate.convertAndSend("/topic/rooms/" + chatMessage.getRoomId(), chatMessage);
         } catch (IOException e) {
@@ -41,7 +48,7 @@ public class RedisMessageSubscriber {
     public void handleTypingMessage(String message) {
         log.info("Received typing message from Redis Pub/Sub: {}", message);
         try {
-            Map<?, ?> typingMap = objectMapper.readValue(message, Map.class);
+            Map<?, ?> typingMap = objectMapper.readValue(unwrapJson(message), Map.class);
             String roomId = (String) typingMap.get("roomId");
             messagingTemplate.convertAndSend("/topic/rooms/" + roomId + "/typing", typingMap);
         } catch (IOException e) {
@@ -52,7 +59,7 @@ public class RedisMessageSubscriber {
     public void handlePresenceMessage(String message) {
         log.info("Received presence message from Redis Pub/Sub: {}", message);
         try {
-            UserPresenceDto presenceDto = objectMapper.readValue(message, UserPresenceDto.class);
+            UserPresenceDto presenceDto = objectMapper.readValue(unwrapJson(message), UserPresenceDto.class);
             // Broadcast to global presence topic
             messagingTemplate.convertAndSend("/topic/presence", presenceDto);
         } catch (IOException e) {
@@ -63,7 +70,7 @@ public class RedisMessageSubscriber {
     public void handleWebRtcMessage(String message) {
         log.info("Received WebRTC message from Redis Pub/Sub: {}", message);
         try {
-            WebRtcSignalDto signalDto = objectMapper.readValue(message, WebRtcSignalDto.class);
+            WebRtcSignalDto signalDto = objectMapper.readValue(unwrapJson(message), WebRtcSignalDto.class);
             if (signalDto.getRoomId() != null) {
                 messagingTemplate.convertAndSend("/topic/rooms/" + signalDto.getRoomId() + "/webrtc", signalDto);
             }
@@ -75,7 +82,7 @@ public class RedisMessageSubscriber {
     public void handleNotificationMessage(String message) {
         log.info("Received notification message from Redis Pub/Sub: {}", message);
         try {
-            Notification notification = objectMapper.readValue(message, Notification.class);
+            Notification notification = objectMapper.readValue(unwrapJson(message), Notification.class);
             // Broadcast to STOMP client subscribed to /topic/user/{userId}/notifications
             messagingTemplate.convertAndSend("/topic/user/" + notification.getUserId() + "/notifications", notification);
         } catch (IOException e) {
@@ -86,7 +93,7 @@ public class RedisMessageSubscriber {
     public void handleReadReceiptMessage(String message) {
         log.info("Received read receipt from Redis Pub/Sub: {}", message);
         try {
-            ReadReceiptDto receiptDto = objectMapper.readValue(message, ReadReceiptDto.class);
+            ReadReceiptDto receiptDto = objectMapper.readValue(unwrapJson(message), ReadReceiptDto.class);
             if (receiptDto.getRoomId() != null) {
                 messagingTemplate.convertAndSend("/topic/rooms/" + receiptDto.getRoomId() + "/reads", receiptDto);
             }

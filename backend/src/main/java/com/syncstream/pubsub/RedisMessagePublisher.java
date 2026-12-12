@@ -4,7 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 public class RedisMessagePublisher {
 
     @Autowired
-    private RedisTemplate<String, Object> redisTemplate;
+    private StringRedisTemplate stringRedisTemplate;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -23,7 +23,7 @@ public class RedisMessagePublisher {
     public void publish(String topic, Object message) {
         try {
             String jsonMessage = objectMapper.writeValueAsString(message);
-            redisTemplate.convertAndSend(topic, jsonMessage);
+            stringRedisTemplate.convertAndSend(topic, jsonMessage);
             log.info("Published message to Redis topic: {}", topic);
         } catch (JsonProcessingException e) {
             log.error("Failed to serialize message for Redis Pub/Sub", e);

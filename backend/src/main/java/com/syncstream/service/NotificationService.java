@@ -2,9 +2,9 @@ package com.syncstream.service;
 
 import com.syncstream.model.Notification;
 import com.syncstream.repository.NotificationRepository;
+import com.syncstream.pubsub.RedisMessagePublisher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,7 +21,7 @@ public class NotificationService {
     private NotificationRepository notificationRepository;
 
     @Autowired
-    private RedisTemplate<String, Object> redisTemplate;
+    private RedisMessagePublisher redisMessagePublisher;
 
     @Autowired
     private WebPushService webPushService;
@@ -41,7 +41,7 @@ public class NotificationService {
         Notification saved = notificationRepository.save(notification);
         
         // Publish to user's personal STOMP queue via Redis
-        redisTemplate.convertAndSend("syncstream:user:" + userId + ":notifications", saved);
+        redisMessagePublisher.publish("syncstream:user:" + userId + ":notifications", saved);
         
         // Trigger Web Push Notification
         try {
