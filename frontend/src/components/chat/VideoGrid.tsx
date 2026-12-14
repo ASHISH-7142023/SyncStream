@@ -13,6 +13,7 @@ interface VideoGridProps {
   leaveCall: () => void;
   presenceUsers: Record<string, any>;
   currentUsername: string;
+  compact?: boolean;
 }
 
 const VideoStream: React.FC<{ stream: MediaStream; muted?: boolean; username: string; presenceUsers: any }> = ({ stream, muted = false, username, presenceUsers }) => {
@@ -26,14 +27,14 @@ const VideoStream: React.FC<{ stream: MediaStream; muted?: boolean; username: st
   }, [stream]);
 
   return (
-    <div className="relative bg-[#0f111a] rounded-xl overflow-hidden shadow-lg border border-white/5 aspect-video flex items-center justify-center">
+    <div className="relative bg-[#0f111a] rounded-xl overflow-hidden shadow-lg border border-white/5 flex items-center justify-center aspect-video w-full">
       {/* Video Element */}
       <video
         ref={videoRef}
         autoPlay
         playsInline
         muted={muted}
-        className={`w-full h-full object-cover ${!isVideoEnabled ? 'hidden' : ''}`}
+        className={`w-full h-full object-contain bg-black ${!isVideoEnabled ? 'hidden' : ''}`}
       />
       
       {/* Avatar Fallback if video is disabled */}
@@ -71,18 +72,21 @@ const VideoGrid: React.FC<VideoGridProps> = ({
   toggleScreenShare,
   leaveCall,
   presenceUsers,
-  currentUsername
+  currentUsername,
+  compact = false
 }) => {
   // Determine grid columns based on number of participants
   const totalParticipants = 1 + Object.keys(remoteStreams).length;
-  const gridCols = totalParticipants === 1 ? 'grid-cols-1' :
-                   totalParticipants === 2 ? 'grid-cols-2' :
-                   totalParticipants <= 4 ? 'grid-cols-2 lg:grid-cols-2' :
-                   'grid-cols-2 lg:grid-cols-3';
+  const gridCols = compact
+    ? (totalParticipants === 1 ? 'grid-cols-1 max-w-md mx-auto' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3')
+    : (totalParticipants === 1 ? 'grid-cols-1 max-w-2xl mx-auto' :
+       totalParticipants === 2 ? 'grid-cols-1 sm:grid-cols-2' :
+       totalParticipants <= 4 ? 'grid-cols-2 lg:grid-cols-2' :
+       'grid-cols-2 lg:grid-cols-3');
 
   return (
-    <div className="flex flex-col bg-[#1f2233] border-b border-white/5 shadow-md z-10 p-4 transition-all animate-scale-in">
-      <div className="flex justify-between items-center mb-4">
+    <div className={`flex flex-col bg-[#1f2233] border-b border-white/5 shadow-md z-10 shrink-0 transition-all animate-scale-in ${compact ? 'p-3' : 'p-4'}`}>
+      <div className={`flex justify-between items-center ${compact ? 'mb-2' : 'mb-3'}`}>
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(34,197,94,0.6)]"></div>
           <h2 className="text-white font-semibold">Video Call in Progress</h2>
@@ -131,7 +135,7 @@ const VideoGrid: React.FC<VideoGridProps> = ({
       </div>
 
       {/* Grid */}
-      <div className={`grid gap-4 w-full ${gridCols}`}>
+      <div className={`grid gap-3 w-full ${compact ? '' : 'max-h-[48vh] overflow-y-auto'} ${gridCols}`}>
         {/* Local Stream */}
         {localStream && (
           <VideoStream
