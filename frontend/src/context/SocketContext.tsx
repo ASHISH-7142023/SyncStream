@@ -100,7 +100,7 @@ interface SocketContextType {
   sendMessage: (roomId: string, content: string, clientMessageId: string, parentId?: string, attachmentData?: any, isVanishMode?: boolean, gameData?: any) => void;
   sendReaction: (roomId: string, messageId: string, emoji: string, active: boolean) => void;
   sendTyping: (roomId: string, isTyping: boolean) => void;
-  sendGameMove: (roomId: string, messageId: string, cellIndex: number) => void;
+  sendGameMove: (roomId: string, messageId: string, cellIndex: number, vsBot?: boolean) => void;
   loadMessages: (roomId: string) => Promise<void>;
   updateMessage: (roomId: string, messageId: string, updates: Partial<ChatMessage>) => void;
   hasMoreMessages: Record<string, boolean>;
@@ -510,10 +510,11 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         isVanishMode,
         ...(attachmentData && {
           messageType: attachmentData.messageType || 'FILE',
-          attachmentId: attachmentData.attachmentId,
-          fileName: attachmentData.fileName,
-          fileSize: attachmentData.fileSize,
-          fileType: attachmentData.fileType,
+          ...(attachmentData.attachmentId && { attachmentId: attachmentData.attachmentId }),
+          ...(attachmentData.fileName && { fileName: attachmentData.fileName }),
+          ...(attachmentData.fileSize !== undefined && { fileSize: attachmentData.fileSize }),
+          ...(attachmentData.fileType && { fileType: attachmentData.fileType }),
+          ...(attachmentData.pollData && { pollData: attachmentData.pollData }),
         }),
         ...(gameData && {
           messageType: 'GAME_TICTACTOE',
@@ -543,10 +544,11 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       isVanishMode,
       ...(attachmentData && {
         messageType: attachmentData.messageType || 'FILE',
-        attachmentId: attachmentData.attachmentId,
-        fileName: attachmentData.fileName,
-        fileSize: attachmentData.fileSize,
-        fileType: attachmentData.fileType,
+        ...(attachmentData.attachmentId && { attachmentId: attachmentData.attachmentId }),
+        ...(attachmentData.fileName && { fileName: attachmentData.fileName }),
+        ...(attachmentData.fileSize !== undefined && { fileSize: attachmentData.fileSize }),
+        ...(attachmentData.fileType && { fileType: attachmentData.fileType }),
+        ...(attachmentData.pollData && { pollData: attachmentData.pollData }),
       }),
       ...(gameData && {
         messageType: 'GAME_TICTACTOE',
@@ -568,10 +570,11 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         isVanishMode,
         ...(attachmentData && {
           messageType: attachmentData.messageType || 'FILE',
-          attachmentId: attachmentData.attachmentId,
-          fileName: attachmentData.fileName,
-          fileSize: attachmentData.fileSize,
-          fileType: attachmentData.fileType,
+          ...(attachmentData.attachmentId && { attachmentId: attachmentData.attachmentId }),
+          ...(attachmentData.fileName && { fileName: attachmentData.fileName }),
+          ...(attachmentData.fileSize !== undefined && { fileSize: attachmentData.fileSize }),
+          ...(attachmentData.fileType && { fileType: attachmentData.fileType }),
+          ...(attachmentData.pollData && { pollData: attachmentData.pollData }),
         }),
         ...(gameData && {
           messageType: 'GAME_TICTACTOE',
@@ -626,11 +629,11 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     }
   }, []);
 
-  const sendGameMove = useCallback((roomId: string, messageId: string, cellIndex: number) => {
+  const sendGameMove = useCallback((roomId: string, messageId: string, cellIndex: number, vsBot: boolean = false) => {
     if (clientRef.current?.connected) {
       clientRef.current.publish({
         destination: `/app/rooms/${roomId}/game/move`,
-        body: JSON.stringify({ messageId, cellIndex }),
+        body: JSON.stringify({ messageId, cellIndex, vsBot }),
       });
     }
   }, []);

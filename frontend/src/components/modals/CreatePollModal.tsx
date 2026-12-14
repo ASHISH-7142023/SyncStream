@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useSocket } from '../../context/SocketContext';
+import { useToast } from '../../context/ToastContext';
 
 interface CreatePollModalProps {
   roomId: string;
@@ -11,7 +12,8 @@ interface CreatePollModalProps {
  * Modal for creating and configuring new chat polls.
  */
 const CreatePollModal: React.FC<CreatePollModalProps> = ({ roomId, isOpen, onClose }) => {
-  const { sendMessage } = useSocket();
+  const { sendMessage, connectionStatus } = useSocket();
+  const { addToast } = useToast();
   
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState<string[]>(['', '']);
@@ -48,6 +50,11 @@ const CreatePollModal: React.FC<CreatePollModalProps> = ({ roomId, isOpen, onClo
     const validOptions = options.map(opt => opt.trim()).filter(opt => opt.length > 0);
     if (validOptions.length < 2) return;
 
+    if (connectionStatus !== 'CONNECTED') {
+      addToast('Still connecting to real-time server. Please wait a moment and try again.', 'error');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       // Send the message as a poll
@@ -64,7 +71,8 @@ const CreatePollModal: React.FC<CreatePollModalProps> = ({ roomId, isOpen, onClo
         messageType: 'POLL',
         pollData
       });
-      
+
+      addToast('Poll created!', 'success');
       onClose();
       // Reset form
       setQuestion('');

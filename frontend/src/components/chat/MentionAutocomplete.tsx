@@ -12,12 +12,13 @@ interface MentionAutocompleteProps {
   members: Member[];
   onSelect: (username: string) => void;
   cursorPosition?: number;
+  presenceUsers?: Record<string, any>;
 }
 
 /**
  * Floating autocomplete list for tagging @users in chat input.
  */
-const MentionAutocomplete: React.FC<MentionAutocompleteProps> = ({ input, members, onSelect, cursorPosition }) => {
+const MentionAutocomplete: React.FC<MentionAutocompleteProps> = ({ input, members, onSelect, cursorPosition, presenceUsers }) => {
   const [active, setActive] = useState(false);
   const [filteredMembers, setFilteredMembers] = useState<Member[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -95,7 +96,7 @@ const MentionAutocomplete: React.FC<MentionAutocompleteProps> = ({ input, member
             }`}
           >
             <div className="w-6 h-6 rounded-full bg-[#151724] flex items-center justify-center text-[10px] font-bold border border-white/10 shrink-0">
-              {getAvatarForUser(member.username)}
+              {getAvatarForUser(member.username, presenceUsers)}
             </div>
             <span className="font-medium text-sm truncate">{member.username}</span>
           </div>

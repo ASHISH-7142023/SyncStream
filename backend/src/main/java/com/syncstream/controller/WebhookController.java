@@ -4,7 +4,9 @@ import com.syncstream.dto.ChatMessageRequest;
 import com.syncstream.model.Webhook;
 import com.syncstream.repository.RoomRepository;
 import com.syncstream.repository.WebhookRepository;
+import com.syncstream.model.Message;
 import com.syncstream.model.User;
+import com.syncstream.pubsub.RedisMessagePublisher;
 import com.syncstream.service.MessageService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -30,6 +32,9 @@ public class WebhookController {
 
     @Autowired
     private MessageService messageService;
+
+    @Autowired
+    private RedisMessagePublisher redisMessagePublisher;
 
     // --- Webhook Management (Requires Authentication) ---
 
@@ -93,7 +98,10 @@ public class WebhookController {
             ChatMessageRequest messageRequest = new ChatMessageRequest();
             messageRequest.setContent("🤖 [" + webhook.getName() + "]: " + messageContent);
             
-            messageService.saveMessage(roomId, webhook.getCreatorId(), messageRequest);
+            Message savedMessage = messageService.saveMessage(roomId, webhook.getCreatorId(), messageRequest);
+            if (savedMessage != null) {
+                redisMessagePublisher.publish("syncstream:room:" + roomId, savedMessage);
+            }
             
             return ResponseEntity.ok().build();
         }).orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());

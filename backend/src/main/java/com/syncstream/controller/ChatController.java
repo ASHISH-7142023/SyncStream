@@ -265,13 +265,14 @@ public class ChatController {
 
         String messageId = (String) payload.get("messageId");
         Integer cellIndex = (Integer) payload.get("cellIndex"); // For Tic-Tac-Toe
+        Boolean vsBot = Boolean.TRUE.equals(payload.get("vsBot"));
 
         if (messageId == null || cellIndex == null) {
             return;
         }
 
         try {
-            Message updatedMessage = messageService.processGameMove(messageId, cellIndex, user.getId(), user.getUsername());
+            Message updatedMessage = messageService.processGameMove(messageId, cellIndex, user.getId(), user.getUsername(), vsBot);
             redisMessagePublisher.publish("syncstream:room:" + roomId, updatedMessage);
         } catch (Exception e) {
             log.error("Failed to process game move", e);

@@ -72,8 +72,8 @@ const ThreadPanel: React.FC<ThreadPanelProps> = ({ roomId, parentMessage, onClos
   
   const allReplies = React.useMemo(() => {
     const map = new Map();
-    fetchedReplies.forEach(r => map.set(r.id || r.clientMessageId, r));
-    liveReplies.forEach(r => map.set(r.id || r.clientMessageId, r));
+    fetchedReplies.forEach(r => map.set(r.clientMessageId || r.id, r));
+    liveReplies.forEach(r => map.set(r.clientMessageId || r.id, r));
     return Array.from(map.values()).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }, [fetchedReplies, liveReplies]);
 
@@ -86,11 +86,12 @@ const ThreadPanel: React.FC<ThreadPanelProps> = ({ roomId, parentMessage, onClos
     if (!inputText.trim()) return;
 
     const content = inputText.trim();
+    const clientMsgId = Math.random().toString(36).substring(2, 15);
     setInputText('');
 
-    // Optimistic UI update
+    // Optimistic UI update keyed by clientMessageId so STOMP echo replaces instead of duplicating
     const optimisticReply = {
-      id: Math.random().toString(),
+      clientMessageId: clientMsgId,
       roomId,
       senderId: user?.id,
       senderName: user?.username,
@@ -101,7 +102,7 @@ const ThreadPanel: React.FC<ThreadPanelProps> = ({ roomId, parentMessage, onClos
     setFetchedReplies((prev) => [...prev, optimisticReply]);
 
     // Send through WebSocket
-    sendMessage(roomId, content, Math.random().toString(36).substring(2, 15), parentMessage.id || parentMessage.sequenceNumber);
+    sendMessage(roomId, content, clientMsgId, parentMessage.id || parentMessage.sequenceNumber);
   };
 
   const formatTime = (ts: string) => {

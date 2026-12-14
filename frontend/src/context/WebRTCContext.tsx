@@ -46,7 +46,7 @@ export const WebRTCProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const sendSignal = useCallback((roomId: string, type: string, targetId: string | null, payload: any = {}) => {
     const client = getStompClient();
-    if (client && client.active) {
+    if (client && client.connected) {
       client.publish({
         destination: `/app/rooms/${roomId}/webrtc`,
         body: JSON.stringify({
@@ -156,7 +156,7 @@ export const WebRTCProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setIsVideoOff(false);
 
       const client = getStompClient();
-      if (client && client.active) {
+      if (client && client.connected) {
         subscriptionRef.current = client.subscribe(`/topic/rooms/${roomId}/webrtc`, (message: IMessage) => {
           const signal = JSON.parse(message.body);
           handleSignal(roomId, signal);

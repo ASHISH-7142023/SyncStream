@@ -53,7 +53,7 @@ public class EmojiController {
 
         try {
             String fileId = fileService.storeFile(file);
-            String fileUrl = "/api/files/download/" + fileId;
+            String fileUrl = "/api/files/" + fileId;
 
             CustomEmoji emoji = CustomEmoji.builder()
                     .shortcut(cleanShortcut)

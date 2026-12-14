@@ -1,5 +1,6 @@
 package com.syncstream.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -29,6 +30,7 @@ public class GameData {
     
     private String currentTurnId;
     private String winnerId; // null if no winner, "DRAW" if draw, else userId
+    @JsonProperty("isGameOver")
     private boolean isGameOver;
 }
 

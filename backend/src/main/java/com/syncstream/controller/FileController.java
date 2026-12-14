@@ -42,7 +42,7 @@ public class FileController {
         }
     }
 
-    @GetMapping("/{id}")
+    @GetMapping({"/{id}", "/download/{id}"})
     public ResponseEntity<InputStreamResource> getFile(@PathVariable String id) {
         try {
             GridFsResource resource = fileService.getFile(id);
@@ -50,8 +50,17 @@ public class FileController {
                 return ResponseEntity.notFound().build();
             }
 
+            MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;
+            try {
+                if (resource.getContentType() != null && !resource.getContentType().isBlank()) {
+                    mediaType = MediaType.parseMediaType(resource.getContentType());
+                }
+            } catch (Exception ignored) {
+                mediaType = MediaType.APPLICATION_OCTET_STREAM;
+            }
+
             return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType(resource.getContentType()))
+                    .contentType(mediaType)
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
                     .body(new InputStreamResource(resource.getInputStream()));
         } catch (Exception e) {

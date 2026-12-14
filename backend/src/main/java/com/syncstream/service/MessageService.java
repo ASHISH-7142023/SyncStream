@@ -53,8 +53,11 @@ public class MessageService {
         String senderName = sender != null ? sender.getUsername() : "Unknown";
         String senderAvatar = sender != null ? sender.getAvatar() : null;
 
+        boolean isStructuredType = "POLL".equalsIgnoreCase(request.getMessageType())
+                || "GAME_TICTACTOE".equalsIgnoreCase(request.getMessageType());
+
         // Command interception
-        if (commandService.isCommand(request.getContent())) {
+        if (!isStructuredType && commandService.isCommand(request.getContent())) {
             Optional<String> commandResult = commandService.processCommand(request.getContent(), sender);
             if (commandResult.isEmpty()) {
                 // Command executed silently (e.g., /remind), do not save a message
@@ -319,6 +322,10 @@ public class MessageService {
         }).orElseThrow(() -> new IllegalArgumentException("Message not found"));
     }
     public Message processGameMove(String messageId, int cellIndex, String userId, String username) {
+        return processGameMove(messageId, cellIndex, userId, username, false);
+    }
+
+    public Message processGameMove(String messageId, int cellIndex, String userId, String username, boolean vsBot) {
         return messageRepository.findById(messageId).map(message -> {
             if (message.getMessageType() != MessageType.GAME_TICTACTOE || message.getGameData() == null) {
                 throw new IllegalArgumentException("Message is not a Tic-Tac-Toe game");
@@ -335,9 +342,18 @@ public class MessageService {
                 game.setPlayer1Id(userId);
                 game.setPlayer1Name(username);
                 game.setCurrentTurnId(userId); // Player 1 starts
+            } else if (vsBot && game.getPlayer2Id() == null && userId.equals(game.getPlayer1Id())) {
+                game.setPlayer2Id("SYNCBOT");
+                game.setPlayer2Name("SyncBot 🤖");
+                if (game.getCurrentTurnId() == null) {
+                    game.setCurrentTurnId(userId);
+                }
             } else if (game.getPlayer2Id() == null && !userId.equals(game.getPlayer1Id())) {
                 game.setPlayer2Id(userId);
                 game.setPlayer2Name(username);
+                if (game.getCurrentTurnId() == null) {
+                    game.setCurrentTurnId(userId);
+                }
             }
 
             // Check if user is a player
@@ -362,10 +378,28 @@ public class MessageService {
             String winner = checkTicTacToeWinner(game.getBoard());
             if (winner != null) {
                 game.setGameOver(true);
+                game.setCurrentTurnId(null);
                 if (winner.equals("DRAW")) {
                     game.setWinnerId("DRAW");
                 } else {
                     game.setWinnerId(winner.equals("X") ? game.getPlayer1Id() : game.getPlayer2Id());
+                }
+            } else if ("SYNCBOT".equals(game.getPlayer2Id()) && userId.equals(game.getPlayer1Id())) {
+                int botMove = chooseBotMove(game.getBoard());
+                if (botMove != -1) {
+                    game.getBoard().set(botMove, "O");
+                    String botWinner = checkTicTacToeWinner(game.getBoard());
+                    if (botWinner != null) {
+                        game.setGameOver(true);
+                        game.setCurrentTurnId(null);
+                        if ("DRAW".equals(botWinner)) {
+                            game.setWinnerId("DRAW");
+                        } else {
+                            game.setWinnerId("X".equals(botWinner) ? game.getPlayer1Id() : "SYNCBOT");
+                        }
+                    } else {
+                        game.setCurrentTurnId(game.getPlayer1Id());
+                    }
                 }
             } else {
                 // Switch turn
@@ -374,6 +408,33 @@ public class MessageService {
 
             return messageRepository.save(message);
         }).orElseThrow(() -> new IllegalArgumentException("Message not found"));
+    }
+
+    private int chooseBotMove(List<String> board) {
+        // 1. Win if possible
+        for (int i = 0; i < 9; i++) {
+            if (board.get(i) == null) {
+                board.set(i, "O");
+                boolean wins = "O".equals(checkTicTacToeWinner(board));
+                board.set(i, null);
+                if (wins) return i;
+            }
+        }
+        // 2. Block player X from winning
+        for (int i = 0; i < 9; i++) {
+            if (board.get(i) == null) {
+                board.set(i, "X");
+                boolean blocks = "X".equals(checkTicTacToeWinner(board));
+                board.set(i, null);
+                if (blocks) return i;
+            }
+        }
+        // 3. Center, then corners, then edges
+        int[] preference = {4, 0, 2, 6, 8, 1, 3, 5, 7};
+        for (int idx : preference) {
+            if (board.get(idx) == null) return idx;
+        }
+        return -1;
     }
 
     private String checkTicTacToeWinner(List<String> board) {

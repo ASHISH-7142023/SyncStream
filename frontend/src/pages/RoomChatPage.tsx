@@ -24,6 +24,7 @@ import type { GalleryImage } from '../components/modals/ImageGalleryModal';
 import { Whiteboard } from '../components/chat/Whiteboard';
 import { TicTacToeBoard } from '../components/chat/games/TicTacToeBoard';
 import { Virtuoso } from 'react-virtuoso';
+import type { VirtuosoHandle } from 'react-virtuoso';
 import { motion } from 'framer-motion';
 
 const VanishTimer: React.FC<{
@@ -113,9 +114,11 @@ const markdownComponents: any = {
     return <a {...props} className="text-[#a78bfa] hover:underline" />;
   },
   img: ({_node, ...props}: any) => {
-    // Check if this is a custom emoji image (we render them with relative API path)
-    if (props.src?.startsWith('/api/files/download/')) {
-      return <img {...props} className="inline-block w-6 h-6 object-contain align-middle mx-0.5" title={`:${props.alt}:`} />;
+    const src = props.src || '';
+    if (src.startsWith('/api/files/download/') || src.startsWith('/api/files/')) {
+      const fileId = src.split('/').pop() || '';
+      const resolvedSrc = fileId ? fileService.getFileUrl(fileId) : src;
+      return <img {...props} src={resolvedSrc} className="inline-block w-6 h-6 object-contain align-middle mx-0.5 rounded" title={`:${props.alt}:`} />;
     }
     return <img {...props} className="max-w-full rounded-md mt-2" />;
   }
@@ -157,6 +160,8 @@ const RoomChatPage: React.FC = () => {
   const { addToast } = useToast();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const feedStartRef = useRef<HTMLDivElement | null>(null);
+  const virtuosoRef = useRef<VirtuosoHandle | null>(null);
+  const initialScrolledRoomRef = useRef<string | null>(null);
 
   const [room, setRoom] = useState<RoomDetails | null>(null);
   
@@ -249,7 +254,15 @@ const RoomChatPage: React.FC = () => {
   const [isFavorite, setIsFavorite] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [selectedEmojiCategory, setSelectedEmojiCategory] = useState(0);
+  const [emojiSearchQuery, setEmojiSearchQuery] = useState('');
   const emojiPickerRef = useRef<HTMLDivElement>(null);
+  const [showPlusMenu, setShowPlusMenu] = useState(false);
+  const plusMenuRef = useRef<HTMLDivElement>(null);
+  const [showCustomEmojiModal, setShowCustomEmojiModal] = useState(false);
+  const [customEmojiShortcut, setCustomEmojiShortcut] = useState('');
+  const [customEmojiFile, setCustomEmojiFile] = useState<File | null>(null);
+  const [uploadingCustomEmoji, setUploadingCustomEmoji] = useState(false);
+  const [memberSearchQuery, setMemberSearchQuery] = useState('');
   const [selectedThreadMsg, setSelectedThreadMsg] = useState<any | null>(null); // For composing a reply
   const [activeThreadMsg, setActiveThreadMsg] = useState<any | null>(null); // For viewing a thread
   const [showRoomDetails, setShowRoomDetails] = useState(false);
@@ -274,8 +287,22 @@ const RoomChatPage: React.FC = () => {
   const [profilePopoverPos, setProfilePopoverPos] = useState({ x: 0, y: 0 });
 
   const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordingCancelledRef = useRef(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<BlobPart[]>([]);
+  const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setFilePreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setFilePreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
 
   const [decryptedMessages, setDecryptedMessages] = useState<Record<string, string>>({});
   const [otherUserPubKey, setOtherUserPubKey] = useState<CryptoKey | null>(null);
@@ -333,6 +360,9 @@ const RoomChatPage: React.FC = () => {
     const handleOutsideClick = (e: MouseEvent) => {
       if (emojiPickerRef.current && !emojiPickerRef.current.contains(e.target as Node)) {
         setShowEmojiPicker(false);
+      }
+      if (plusMenuRef.current && !plusMenuRef.current.contains(e.target as Node)) {
+        setShowPlusMenu(false);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
@@ -477,6 +507,21 @@ const RoomChatPage: React.FC = () => {
     return () => observer.disconnect();
   }, [roomId, hasMoreMessages, loadMoreMessages]);
 
+  // Scroll to bottom once initial messages load for a room
+  useEffect(() => {
+    if (!roomId || roomMessages.length === 0) return;
+    if (initialScrolledRoomRef.current !== roomId) {
+      initialScrolledRoomRef.current = roomId;
+      requestAnimationFrame(() => {
+        virtuosoRef.current?.scrollToIndex({
+          index: roomMessages.length - 1,
+          align: 'end',
+          behavior: 'auto',
+        });
+      });
+    }
+  }, [roomId, roomMessages.length]);
+
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -569,6 +614,11 @@ const RoomChatPage: React.FC = () => {
     sendMessage(roomId, finalContent, Math.random().toString(36).substring(2, 15), selectedThreadMsg?.id, attachmentData, isVanishMode);
     setInputText('');
     setSelectedThreadMsg(null);
+    setTimeout(() => {
+      if (roomMessages.length > 0) {
+        virtuosoRef.current?.scrollToIndex({ index: roomMessages.length, align: 'end', behavior: 'smooth' });
+      }
+    }, 80);
 
     isTypingRef.current = false;
     sendTyping(roomId, false);
@@ -641,38 +691,96 @@ const RoomChatPage: React.FC = () => {
   };
 
   const handleStartRecording = async () => {
+    setShowCommandMenu(false);
+    setShowEmojiPicker(false);
+    setShowPlusMenu(false);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      addToast('Voice recording is not supported in this browser.', 'error');
+      return;
+    }
+    if (typeof MediaRecorder === 'undefined') {
+      addToast('MediaRecorder API is unavailable in this browser.', 'error');
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
+      const preferredMimeTypes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/mp4'
+      ];
+      const supportedMimeType = preferredMimeTypes.find((type) => MediaRecorder.isTypeSupported(type));
+      const mediaRecorder = supportedMimeType
+        ? new MediaRecorder(stream, { mimeType: supportedMimeType })
+        : new MediaRecorder(stream);
+
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
+      recordingCancelledRef.current = false;
 
       mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) {
+        if (e.data && e.data.size > 0) {
           audioChunksRef.current.push(e.data);
         }
       };
 
       mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const audioFile = new File([audioBlob], `voice-message-${Date.now()}.webm`, { type: 'audio/webm' });
+        if (recordingTimerRef.current) {
+          clearInterval(recordingTimerRef.current);
+          recordingTimerRef.current = null;
+        }
+        stream.getTracks().forEach((track) => track.stop());
+
+        if (recordingCancelledRef.current) {
+          audioChunksRef.current = [];
+          setRecordingSeconds(0);
+          return;
+        }
+
+        const mimeType = mediaRecorder.mimeType || supportedMimeType || 'audio/webm';
+        const ext = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'm4a' : 'webm';
+        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
+        if (audioBlob.size === 0) {
+          addToast('No audio captured. Please check your microphone and try again.', 'error');
+          return;
+        }
+        const audioFile = new File([audioBlob], `voice-message-${Date.now()}.${ext}`, { type: mimeType });
         setSelectedFile(audioFile);
+        setRecordingSeconds(0);
+        addToast('Voice recording ready! Preview or click Send.', 'success');
       };
 
-      mediaRecorder.start();
+      mediaRecorder.start(250);
       setIsRecording(true);
+      setRecordingSeconds(0);
+      if (recordingTimerRef.current) {
+        clearInterval(recordingTimerRef.current);
+      }
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingSeconds((prev) => prev + 1);
+      }, 1000);
     } catch (err) {
       console.error('Microphone access denied or error:', err);
-      addToast('Microphone access denied', 'error');
+      addToast('Microphone access denied or no microphone found.', 'error');
     }
   };
 
   const handleStopRecording = () => {
-    if (mediaRecorderRef.current && isRecording) {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
-      setIsRecording(false);
     }
+    setIsRecording(false);
+  };
+
+  const handleCancelRecording = () => {
+    recordingCancelledRef.current = true;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecording(false);
+    setRecordingSeconds(0);
+    addToast('Voice recording discarded.', 'info');
   };
 
   const handleMicClick = () => {
@@ -680,6 +788,31 @@ const RoomChatPage: React.FC = () => {
       handleStopRecording();
     } else {
       handleStartRecording();
+    }
+  };
+
+  const handleCreateCustomEmoji = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const shortcut = customEmojiShortcut.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase();
+    if (!shortcut || !customEmojiFile) {
+      addToast('Provide a shortcut name (letters/numbers/underscore) and an image file.', 'error');
+      return;
+    }
+    setUploadingCustomEmoji(true);
+    try {
+      const { emojiService } = await import('../services/emojiService');
+      await emojiService.createEmoji(shortcut, customEmojiFile);
+      const emojis = await emojiService.getAllEmojis();
+      setCustomEmojis(emojis);
+      setInputText((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}:${shortcut}: `);
+      setShowCustomEmojiModal(false);
+      setCustomEmojiShortcut('');
+      setCustomEmojiFile(null);
+      addToast(`Custom emoji :${shortcut}: uploaded!`, 'success');
+    } catch (err: any) {
+      addToast(err.response?.data || 'Failed to upload custom emoji', 'error');
+    } finally {
+      setUploadingCustomEmoji(false);
     }
   };
 
@@ -692,10 +825,13 @@ const RoomChatPage: React.FC = () => {
     };
   });
 
-  const onlineMembers = memberList.filter(m => m.status === 'ONLINE');
-  const awayMembers = memberList.filter(m => m.status === 'AWAY');
-  const dndMembers = memberList.filter(m => m.status === 'DO_NOT_DISTURB');
-  const offlineMembers = memberList.filter(m => m.status === 'OFFLINE');
+  const filteredMembers = memberList.filter(m =>
+    m.username.toLowerCase().includes(memberSearchQuery.trim().toLowerCase())
+  );
+  const onlineMembers = filteredMembers.filter(m => m.status === 'ONLINE');
+  const awayMembers = filteredMembers.filter(m => m.status === 'AWAY');
+  const dndMembers = filteredMembers.filter(m => m.status === 'DO_NOT_DISTURB');
+  const offlineMembers = filteredMembers.filter(m => m.status === 'OFFLINE');
 
   const currentRoomTypingMap = (roomId && typingUsers[roomId]) || {};
   const typingUsernames = Object.keys(currentRoomTypingMap).filter(
@@ -1343,6 +1479,7 @@ const RoomChatPage: React.FC = () => {
           
           <div className="flex-1 min-h-0 relative w-full h-full pb-4">
             <Virtuoso
+              ref={virtuosoRef}
               data={roomMessages}
               initialTopMostItemIndex={roomMessages.length > 0 ? roomMessages.length - 1 : 0}
               followOutput="smooth"
@@ -1381,19 +1518,19 @@ const RoomChatPage: React.FC = () => {
                 <div className="flex gap-4 group text-left relative">
                   <div 
                     className="w-10 h-10 rounded-full bg-[#8b5cf6]/20 flex items-center justify-center text-xl shrink-0 select-none mt-1 cursor-pointer aspect-square"
-                    onClick={(e) => handleAvatarClick(msg.sender || 'US', e)}
+                    onClick={(e) => handleAvatarClick(msg.senderName || msg.sender || 'Unknown', e)}
                   >
-                    {getAvatarForUser(msg.sender || 'US', presenceUsers)}
+                    {getAvatarForUser(msg.senderName || msg.sender || 'Unknown', presenceUsers)}
                   </div>
                   <div className="flex-grow min-w-0">
                     <div className="flex items-baseline gap-2 mb-1">
                       <span className="font-semibold text-white text-sm">
-                        {msg.sender}
+                        {msg.senderName || msg.sender || 'Unknown'}
                         {presenceUsers[msg.senderId]?.statusEmoji && (
                           <span className="ml-1 text-sm">{presenceUsers[msg.senderId].statusEmoji}</span>
                         )}
                       </span>
-                      <span className="text-[10px] text-text-muted">{formatTime(msg.timestamp)}</span>
+                      <span className="text-[10px] text-text-muted">{formatTime(msg.createdAt || msg.timestamp)}</span>
                       {msg.isVanishMode && !msg.deleted && (
                         <VanishTimer 
                           messageId={msg.id} 
@@ -1469,7 +1606,7 @@ const RoomChatPage: React.FC = () => {
                             const hasVoted = optionVotes.includes(user?.id || user?.username || '');
 
                             return (
-                              <div key={index} className="relative group cursor-pointer" onClick={() => roomId && sendPollVote(roomId, msg.id, index)}>
+                              <div key={index} className={`relative group ${msg.id ? 'cursor-pointer' : 'cursor-wait opacity-70'}`} onClick={() => roomId && msg.id && sendPollVote(roomId, msg.id, index)}>
                                 <div className={`relative z-10 flex items-center justify-between p-3 rounded-xl border transition-all ${hasVoted ? 'border-[#8b5cf6] bg-[#8b5cf6]/10' : 'border-white/10 hover:border-white/20 bg-black/20'}`}>
                                   <div className="flex items-center gap-3">
                                     <div className={`w-5 h-5 rounded-full flex items-center justify-center border transition-colors ${hasVoted ? 'border-[#8b5cf6] bg-[#8b5cf6]' : 'border-white/20'}`}>
@@ -1561,8 +1698,10 @@ const RoomChatPage: React.FC = () => {
                             </div>
                             <audio 
                               controls 
+                              preload="metadata"
+                              style={{ colorScheme: 'dark' }}
                               src={fileService.getFileUrl(msg.attachmentId)}
-                              className="w-full h-8 outline-none [&::-webkit-media-controls-panel]:bg-white/10 [&::-webkit-media-controls-current-time-display]:text-white [&::-webkit-media-controls-time-remaining-display]:text-white"
+                              className="w-full h-9 outline-none rounded-lg"
                             />
                           </div>
                         ) : (
@@ -1764,8 +1903,16 @@ const RoomChatPage: React.FC = () => {
                           <i className="fa-solid fa-trash text-xs"></i>
                         </button>
                     )}
-                    <button className="p-1.5 text-text-muted hover:text-white hover:bg-white/5 transition-colors cursor-pointer" title="More actions">
-                      <i className="fa-solid fa-ellipsis-vertical text-xs"></i>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(msg.content || msg.fileName || '');
+                        addToast('Message copied to clipboard', 'success');
+                      }}
+                      className="p-1.5 text-text-muted hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                      title="Copy message"
+                    >
+                      <i className="fa-solid fa-copy text-xs"></i>
                     </button>
                   </div>
                 </div>
@@ -1800,7 +1947,7 @@ const RoomChatPage: React.FC = () => {
             )}
           </div>
 
-          <form onSubmit={handleSendMessage} className={`${isVanishMode ? 'bg-[#1a0f14] border border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.2)]' : 'bg-[#1f2233] border border-white/10'} rounded-2xl flex flex-col focus-within:border-brand-500/50 focus-within:shadow-[0_0_0_1px_rgba(139,92,246,0.3)] transition-all overflow-hidden`}>
+          <form onSubmit={handleSendMessage} className={`${isVanishMode ? 'bg-[#1a0f14] border border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.2)]' : 'bg-[#1f2233] border border-white/10'} rounded-2xl flex flex-col focus-within:border-brand-500/50 focus-within:shadow-[0_0_0_1px_rgba(139,92,246,0.3)] transition-all overflow-visible relative`}>
             {selectedThreadMsg && (
               <div className="flex items-center justify-between px-4 py-2 bg-black/20 border-b border-white/5">
                 <div className="flex flex-col min-w-0">
@@ -1817,31 +1964,77 @@ const RoomChatPage: React.FC = () => {
               </div>
             )}
             
-            {selectedFile && (
-              <div className="px-4 pt-3 flex items-center gap-3">
-                <div className="w-12 h-12 rounded bg-black/20 flex items-center justify-center relative group">
-                  {selectedFile.type.startsWith('image/') ? (
-                    <img src={URL.createObjectURL(selectedFile)} alt="preview" className="w-full h-full object-cover rounded opacity-80" />
-                  ) : (
-                    <i className="fa-solid fa-file text-[#a78bfa] text-xl"></i>
-                  )}
-                  <button 
-                    type="button" 
-                    onClick={() => setSelectedFile(null)}
-                    className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 rounded-full text-white flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+            {isRecording && (
+              <div className="px-4 py-2.5 bg-red-500/10 border-b border-red-500/20 flex items-center justify-between gap-3 rounded-t-2xl">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
+                  <span className="text-xs font-semibold text-red-400">
+                    Recording voice message • {Math.floor(recordingSeconds / 60)}:{(recordingSeconds % 60).toString().padStart(2, '0')}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCancelRecording}
+                    className="px-2.5 py-1 rounded-lg text-xs text-gray-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                   >
-                    ✕
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStopRecording}
+                    className="px-3 py-1 rounded-lg text-xs font-semibold bg-red-500 hover:bg-red-600 text-white transition-colors cursor-pointer"
+                  >
+                    Stop & Preview
                   </button>
                 </div>
-                <div className="text-xs text-text-muted truncate flex-1">
-                  {selectedFile.name}
-                </div>
+              </div>
+            )}
+
+            {selectedFile && (
+              <div className="px-4 pt-3 flex items-center gap-3">
+                {selectedFile.type.startsWith('audio/') && filePreviewUrl ? (
+                  <div className="flex items-center gap-3 bg-black/30 border border-white/10 rounded-xl px-3 py-2 flex-1">
+                    <i className="fa-solid fa-microphone text-[#a78bfa]"></i>
+                    <audio controls preload="metadata" style={{ colorScheme: 'dark' }} src={filePreviewUrl} className="h-9 flex-1 outline-none rounded-lg" />
+                    <span className="text-[11px] text-text-muted shrink-0">{(selectedFile.size / 1024).toFixed(1)} KB</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFile(null)}
+                      className="w-6 h-6 bg-red-500/80 hover:bg-red-500 rounded-full text-white flex items-center justify-center text-xs cursor-pointer shrink-0"
+                      title="Discard recording"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="w-12 h-12 rounded bg-black/20 flex items-center justify-center relative group">
+                      {selectedFile.type.startsWith('image/') && filePreviewUrl ? (
+                        <img src={filePreviewUrl} alt="preview" className="w-full h-full object-cover rounded opacity-80" />
+                      ) : (
+                        <i className="fa-solid fa-file text-[#a78bfa] text-xl"></i>
+                      )}
+                      <button 
+                        type="button" 
+                        onClick={() => setSelectedFile(null)}
+                        className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 rounded-full text-white flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <div className="text-xs text-text-muted truncate flex-1">
+                      {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)
+                    </div>
+                  </>
+                )}
               </div>
             )}
             <div className="relative flex items-center min-h-[44px]">
               <MentionAutocomplete 
                 input={inputText}
                 members={memberList}
+                presenceUsers={presenceUsers}
                 onSelect={(username) => {
                   const words = inputText.split(/\s+/);
                   words[words.length - 1] = `@${username} `;
@@ -1849,7 +2042,7 @@ const RoomChatPage: React.FC = () => {
                   setTimeout(() => textareaRef.current?.focus(), 0);
                 }}
               />
-              {showCommandMenu && (
+              {showCommandMenu && !isRecording && (
                 <div className="absolute bottom-full left-0 mb-2 w-72 bg-[#1f2233]/95 backdrop-blur-md border border-[#3b4155]/50 rounded-xl shadow-2xl overflow-hidden z-50 animate-scale-in">
                   <div className="px-3 py-2 text-[10px] font-bold text-[#8b5cf6] uppercase tracking-wider border-b border-white/5 bg-black/20">
                     Slash Commands
@@ -1906,9 +2099,78 @@ const RoomChatPage: React.FC = () => {
             </div>
             <div className="flex items-center justify-between px-2 pb-2">
               <div className="flex items-center gap-1 text-text-muted">
-                <button type="button" className="p-2 hover:bg-white/5 rounded-lg transition-colors">
-                  <svg fill="none" height="18" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg"><line x1="12" x2="12" y1="5" y2="19"></line><line x1="5" x2="19" y1="12" y2="12"></line></svg>
-                </button>
+                <div className="relative" ref={plusMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setShowPlusMenu((prev) => !prev)}
+                    className={`p-2 hover:bg-white/5 rounded-lg transition-colors cursor-pointer ${showPlusMenu ? 'text-[#a78bfa] bg-white/5' : ''}`}
+                    title="More actions & apps"
+                  >
+                    <svg fill="none" height="18" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg"><line x1="12" x2="12" y1="5" y2="19"></line><line x1="5" x2="19" y1="12" y2="12"></line></svg>
+                  </button>
+
+                  {showPlusMenu && (
+                    <div className="absolute bottom-12 left-0 w-64 bg-[#1f2233] border border-white/10 rounded-2xl shadow-2xl z-50 p-2 space-y-1 animate-scale-in text-left">
+                      <div className="px-2.5 py-1 text-[10px] font-bold text-[#a78bfa] uppercase tracking-wider">Quick Actions</div>
+                      <button
+                        type="button"
+                        onClick={() => { setShowPlusMenu(false); fileInputRef.current?.click(); }}
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5 text-sm text-gray-200 transition-colors cursor-pointer"
+                      >
+                        <i className="fa-solid fa-paperclip text-[#a78bfa] w-4 text-center"></i>
+                        <span>Upload File or Image</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setShowPlusMenu(false); setIsPollModalOpen(true); }}
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5 text-sm text-gray-200 transition-colors cursor-pointer"
+                      >
+                        <i className="fa-solid fa-chart-simple text-emerald-400 w-4 text-center"></i>
+                        <span>Create a Poll</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setShowPlusMenu(false); executeCommand('/tictactoe'); }}
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5 text-sm text-gray-200 transition-colors cursor-pointer"
+                      >
+                        <i className="fa-solid fa-gamepad text-amber-400 w-4 text-center"></i>
+                        <span>Play Tic-Tac-Toe</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setShowPlusMenu(false); executeCommand('/roll'); }}
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5 text-sm text-gray-200 transition-colors cursor-pointer"
+                      >
+                        <i className="fa-solid fa-dice text-sky-400 w-4 text-center"></i>
+                        <span>Roll Dice (1-100)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setShowPlusMenu(false); handleMicClick(); }}
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5 text-sm text-gray-200 transition-colors cursor-pointer"
+                      >
+                        <i className="fa-solid fa-microphone text-rose-400 w-4 text-center"></i>
+                        <span>{isRecording ? 'Stop Voice Recording' : 'Record Voice Message'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setShowPlusMenu(false); setShowCustomEmojiModal(true); }}
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5 text-sm text-gray-200 transition-colors cursor-pointer"
+                      >
+                        <i className="fa-solid fa-face-grin-stars text-yellow-400 w-4 text-center"></i>
+                        <span>Upload Custom Emoji</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setShowPlusMenu(false); setActiveView((prev) => prev === 'chat' ? 'whiteboard' : 'chat'); }}
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5 text-sm text-gray-200 transition-colors cursor-pointer"
+                      >
+                        <i className="fa-solid fa-palette text-purple-400 w-4 text-center"></i>
+                        <span>Toggle Whiteboard</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <button 
                   onClick={() => addToast("Rich text formatting tools: Use standard Markdown tags like **bold**, *italic*, or `code`.", 'info')}
                   type="button" 
@@ -1927,40 +2189,167 @@ const RoomChatPage: React.FC = () => {
                   </button>
 
                   {showEmojiPicker && (
-                    <div className="absolute bottom-12 left-0 w-72 bg-[#1f2233] border border-white/10 rounded-2xl shadow-2xl z-50 overflow-hidden flex flex-col h-80 animate-scale-in">
+                    <div className="absolute bottom-12 left-0 w-80 bg-[#1f2233] border border-white/10 rounded-2xl shadow-2xl z-50 overflow-hidden flex flex-col h-96 animate-scale-in">
+                      {/* Search Bar */}
+                      <div className="p-2 bg-[#151723] border-b border-white/5 shrink-0">
+                        <input
+                          type="text"
+                          value={emojiSearchQuery}
+                          onChange={(e) => setEmojiSearchQuery(e.target.value)}
+                          placeholder="Search emojis or :custom:..."
+                          className="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-text-muted outline-none focus:border-[#8b5cf6]"
+                        />
+                      </div>
                       {/* Header: Category Tabs */}
-                      <div className="flex bg-[#151723] border-b border-white/5 p-1.5 justify-between shrink-0">
+                      <div className="flex bg-[#151723] border-b border-white/5 px-1.5 py-1 justify-between shrink-0 overflow-x-auto">
                         {emojiCategories.map((cat, idx) => (
                           <button 
                             key={idx}
                             type="button"
-                            onClick={() => setSelectedEmojiCategory(idx)}
-                            className={`w-7 h-7 flex items-center justify-center rounded-lg text-base hover:bg-white/5 transition-colors cursor-pointer ${selectedEmojiCategory === idx ? 'bg-white/10 text-white' : 'text-text-muted'}`}
+                            onClick={() => { setSelectedEmojiCategory(idx); setEmojiSearchQuery(''); }}
+                            className={`w-7 h-7 flex items-center justify-center rounded-lg text-base hover:bg-white/5 transition-colors cursor-pointer shrink-0 ${selectedEmojiCategory === idx && !emojiSearchQuery ? 'bg-white/10 text-white' : 'text-text-muted'}`}
                             title={cat.name}
+                            style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }}
                           >
                             {cat.icon}
                           </button>
                         ))}
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedEmojiCategory(emojiCategories.length); setEmojiSearchQuery(''); }}
+                          className={`w-7 h-7 flex items-center justify-center rounded-lg text-sm hover:bg-white/5 transition-colors cursor-pointer shrink-0 ${selectedEmojiCategory === emojiCategories.length && !emojiSearchQuery ? 'bg-[#8b5cf6]/30 text-[#a78bfa]' : 'text-text-muted'}`}
+                          title="Server Custom Emojis"
+                        >
+                          <i className="fa-solid fa-wand-magic-sparkles text-xs"></i>
+                        </button>
                       </div>
                       {/* Body: Emojis Grid */}
                       <div className="flex-1 overflow-y-auto p-3 scrollbar-thin text-left">
-                        <h4 className="text-[11px] font-semibold text-[#a78bfa] uppercase tracking-wider mb-2 select-none">
-                          {emojiCategories[selectedEmojiCategory].name}
-                        </h4>
-                        <div className="grid grid-cols-7 gap-1">
-                          {emojiCategories[selectedEmojiCategory].emojis.map((emoji, idx) => (
-                            <button 
-                              key={idx}
-                              type="button"
-                              onClick={() => {
-                                setInputText(prev => prev + emoji);
-                              }}
-                              className="w-8 h-8 flex items-center justify-center text-xl hover:bg-white/5 rounded-lg active:scale-90 transition-all cursor-pointer"
-                            >
-                              {emoji}
-                            </button>
-                          ))}
-                        </div>
+                        {emojiSearchQuery.trim() ? (
+                          <>
+                            <h4 className="text-[11px] font-semibold text-[#a78bfa] uppercase tracking-wider mb-2 select-none">
+                              Search Results
+                            </h4>
+                            {(() => {
+                              const q = emojiSearchQuery.trim().toLowerCase().replace(/^:|:$/g, '');
+                              const matchingCustom = customEmojis.filter((ce) => ce.shortcut.toLowerCase().includes(q));
+                              const matchingStandard = Array.from(
+                                new Set(
+                                  emojiCategories.flatMap((cat) =>
+                                    cat.emojis.filter(
+                                      (emoji) =>
+                                        emoji.includes(q) ||
+                                        cat.name.toLowerCase().includes(q) ||
+                                        (EMOJI_KEYWORDS[emoji] || '').toLowerCase().includes(q)
+                                    )
+                                  )
+                                )
+                              ).slice(0, 70);
+
+                              if (matchingCustom.length === 0 && matchingStandard.length === 0) {
+                                return (
+                                  <div className="text-xs text-text-muted py-6 text-center">
+                                    No matching emojis for "{emojiSearchQuery.trim()}"
+                                  </div>
+                                );
+                              }
+                              return (
+                                <>
+                                  {matchingCustom.length > 0 && (
+                                    <div className="grid grid-cols-7 gap-1 mb-3">
+                                      {matchingCustom.map((ce) => {
+                                        const fileId = ce.imageUrl?.split('/').pop() || '';
+                                        return (
+                                          <button
+                                            key={ce.id}
+                                            type="button"
+                                            onClick={() => setInputText((prev) => `${prev}:${ce.shortcut}: `)}
+                                            className="w-8 h-8 flex items-center justify-center hover:bg-white/10 rounded-lg transition-all cursor-pointer"
+                                            title={`:${ce.shortcut}:`}
+                                          >
+                                            <img src={fileId ? fileService.getFileUrl(fileId) : ce.imageUrl} alt={ce.shortcut} className="w-6 h-6 object-contain" />
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                  <div className="grid grid-cols-7 gap-1">
+                                    {matchingStandard.map((emoji, idx) => (
+                                      <button
+                                        key={idx}
+                                        type="button"
+                                        onClick={() => setInputText((prev) => prev + emoji)}
+                                        className="w-8 h-8 flex items-center justify-center text-xl hover:bg-white/10 rounded-lg active:scale-90 transition-all cursor-pointer"
+                                        title={EMOJI_KEYWORDS[emoji] || emoji}
+                                        style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }}
+                                      >
+                                        {emoji}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </>
+                              );
+                            })()}
+                          </>
+                        ) : selectedEmojiCategory === emojiCategories.length ? (
+                          <>
+                            <div className="flex items-center justify-between mb-2">
+                              <h4 className="text-[11px] font-semibold text-[#a78bfa] uppercase tracking-wider select-none">
+                                Server Custom Emojis ({customEmojis.length})
+                              </h4>
+                              <button
+                                type="button"
+                                onClick={() => { setShowEmojiPicker(false); setShowCustomEmojiModal(true); }}
+                                className="text-[11px] text-[#a78bfa] hover:underline cursor-pointer"
+                              >
+                                + Upload
+                              </button>
+                            </div>
+                            {customEmojis.length === 0 ? (
+                              <div className="text-xs text-text-muted py-6 text-center">
+                                No custom emojis yet. Click <strong>+ Upload</strong> to add one!
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-7 gap-1">
+                                {customEmojis.map((ce) => {
+                                  const fileId = ce.imageUrl?.split('/').pop() || '';
+                                  return (
+                                    <button
+                                      key={ce.id}
+                                      type="button"
+                                      onClick={() => setInputText((prev) => `${prev}:${ce.shortcut}: `)}
+                                      className="w-8 h-8 flex items-center justify-center hover:bg-white/10 rounded-lg active:scale-90 transition-all cursor-pointer"
+                                      title={`:${ce.shortcut}:`}
+                                    >
+                                      <img src={fileId ? fileService.getFileUrl(fileId) : ce.imageUrl} alt={ce.shortcut} className="w-6 h-6 object-contain" />
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <h4 className="text-[11px] font-semibold text-[#a78bfa] uppercase tracking-wider mb-2 select-none">
+                              {emojiCategories[selectedEmojiCategory].name}
+                            </h4>
+                            <div className="grid grid-cols-7 gap-1">
+                              {emojiCategories[selectedEmojiCategory].emojis.map((emoji, idx) => (
+                                <button 
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => {
+                                    setInputText(prev => prev + emoji);
+                                  }}
+                                  className="w-8 h-8 flex items-center justify-center text-xl hover:bg-white/10 rounded-lg active:scale-90 transition-all cursor-pointer"
+                                  style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }}
+                                >
+                                  {emoji}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
                       </div>
                     </div>
                   )}
@@ -1998,6 +2387,14 @@ const RoomChatPage: React.FC = () => {
                   title="Toggle Vanish Mode"
                 >
                   <i className="fa-solid fa-fire text-[16px]"></i>
+                </button>
+                <button
+                  onClick={() => executeCommand('/tictactoe')}
+                  type="button"
+                  className="p-2 hover:bg-white/5 rounded-lg transition-colors text-text-muted hover:text-amber-400 cursor-pointer"
+                  title="Play Tic-Tac-Toe"
+                >
+                  <i className="fa-solid fa-gamepad text-[16px]"></i>
                 </button>
                 <button 
                   onClick={() => setIsPollModalOpen(true)}
@@ -2088,7 +2485,13 @@ const RoomChatPage: React.FC = () => {
             <div className="p-4 border-b border-white/5 shrink-0">
               <div className="relative flex items-center">
                 <svg className="absolute left-3 text-text-muted" fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line></svg>
-                <input className="w-full bg-[#1a1d2d] border border-white/5 text-sm rounded-lg pl-9 pr-4 py-2 focus:border-brand-500/50 focus:ring-1 focus:ring-brand-500/50 transition-all placeholder-text-muted/60 text-white outline-none" placeholder="Search members..." type="text"/>
+                <input
+                  value={memberSearchQuery}
+                  onChange={(e) => setMemberSearchQuery(e.target.value)}
+                  className="w-full bg-[#1a1d2d] border border-white/5 text-sm rounded-lg pl-9 pr-4 py-2 focus:border-brand-500/50 focus:ring-1 focus:ring-brand-500/50 transition-all placeholder-text-muted/60 text-white outline-none"
+                  placeholder="Search members..."
+                  type="text"
+                />
               </div>
             </div>
 
@@ -2187,6 +2590,57 @@ const RoomChatPage: React.FC = () => {
         </button>
       </footer>
 
+      {showCustomEmojiModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowCustomEmojiModal(false)} />
+          <div className="relative bg-[#151723] border border-white/10 rounded-2xl shadow-2xl w-full max-w-md p-6 animate-scale-in">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <i className="fa-solid fa-face-grin-stars text-[#a78bfa]"></i>
+                Upload Custom Emoji
+              </h3>
+              <button type="button" onClick={() => setShowCustomEmojiModal(false)} className="text-text-muted hover:text-white cursor-pointer">
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleCreateCustomEmoji} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#a78bfa] uppercase mb-1.5">Shortcut Name</label>
+                <input
+                  type="text"
+                  value={customEmojiShortcut}
+                  onChange={(e) => setCustomEmojiShortcut(e.target.value)}
+                  placeholder="e.g. party_parrot"
+                  required
+                  className="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-text-muted outline-none focus:border-[#8b5cf6]"
+                />
+                <p className="text-[11px] text-text-muted mt-1">Use in chat as <code>:{customEmojiShortcut || 'shortcut'}:</code></p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#a78bfa] uppercase mb-1.5">Emoji Image</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setCustomEmojiFile(e.target.files?.[0] || null)}
+                  required
+                  className="w-full text-xs text-gray-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-[#8b5cf6]/20 file:text-[#a78bfa] hover:file:bg-[#8b5cf6]/30 cursor-pointer"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowCustomEmojiModal(false)} className="px-4 py-2 text-xs text-text-muted hover:text-white cursor-pointer">Cancel</button>
+                <button
+                  type="submit"
+                  disabled={uploadingCustomEmoji || !customEmojiShortcut.trim() || !customEmojiFile}
+                  className="px-5 py-2 rounded-xl bg-[#8b5cf6] hover:bg-[#7c3aed] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {uploadingCustomEmoji ? 'Uploading...' : 'Upload Emoji'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {showRoomDetails && (
         <RoomDetailsModal
           isOpen={showRoomDetails}
@@ -2213,6 +2667,104 @@ const RoomChatPage: React.FC = () => {
       )}
     </div>
   );
+};
+
+const EMOJI_KEYWORDS: Record<string, string> = {
+  '😀': 'grinning smile happy',
+  '😃': 'smile happy joy',
+  '😄': 'smile laugh happy',
+  '😁': 'grin happy teeth',
+  '😆': 'laugh lol happy',
+  '😅': 'sweat smile nervous laugh',
+  '😂': 'joy laugh tears lol funny',
+  '🤣': 'rofl laugh funny floor',
+  '😊': 'blush smile cute happy',
+  '😇': 'angel halo innocent',
+  '🙂': 'slight smile calm',
+  '😉': 'wink flirt',
+  '😍': 'heart eyes love crush',
+  '🥰': 'love hearts adore warm',
+  '😘': 'kiss love heart',
+  '😎': 'cool sunglasses chill',
+  '🤓': 'nerd glasses geek',
+  '🤩': 'star struck amazed excited',
+  '🥳': 'party celebrate birthday hat',
+  '🥺': 'pleading puppy eyes',
+  '😢': 'cry sad tear',
+  '😭': 'sob cry sad',
+  '😡': 'angry mad rage',
+  '🤯': 'mind blown explode',
+  '😱': 'scream shock scared',
+  '🤗': 'hug warm',
+  '🤔': 'think hmm wonder',
+  '😴': 'sleep tired zzz',
+  '😈': 'devil purple evil',
+  '👻': 'ghost halloween spooky',
+  '💀': 'skull dead rip',
+  '👽': 'alien ufo',
+  '🤖': 'robot bot ai syncbot',
+  '👋': 'wave hello hi bye',
+  '👌': 'ok okay perfect',
+  '✌️': 'peace victory v',
+  '🤞': 'fingers crossed luck',
+  '👍': 'thumbs up yes approve like',
+  '👎': 'thumbs down no dislike',
+  '👏': 'clap applause congrats',
+  '🙌': 'raise hands celebrate praise',
+  '🤝': 'handshake deal agree',
+  '🙏': 'pray thanks please hope',
+  '💪': 'muscle strong flex',
+  '👀': 'eyes look watch',
+  '🐶': 'dog puppy pet',
+  '🐱': 'cat kitty pet',
+  '🐼': 'panda bear',
+  '🦁': 'lion king',
+  '🐸': 'frog pepe',
+  '🦄': 'unicorn magic',
+  '🚀': 'rocket launch space ship fast',
+  '🍕': 'pizza food slice',
+  '🍔': 'burger food',
+  '☕': 'coffee cafe tea mug',
+  '🎂': 'cake birthday party',
+  '🍻': 'beer cheers party drink',
+  '🥂': 'champagne toast cheers party celebrate',
+  '⚽': 'soccer football ball sport',
+  '🏀': 'basketball ball sport',
+  '🏆': 'trophy win winner champion award',
+  '🥇': 'gold medal first win',
+  '🎯': 'target bullseye goal',
+  '🎲': 'dice game roll luck',
+  '🎮': 'game controller gaming play',
+  '🎨': 'art paint draw palette',
+  '🎤': 'mic microphone sing voice',
+  '🎧': 'headphones music audio',
+  '💡': 'idea light bulb bright',
+  '📱': 'phone mobile device',
+  '💻': 'laptop computer code',
+  '🔍': 'search find zoom',
+  '🔒': 'lock secure private',
+  '🔑': 'key unlock',
+  '🎁': 'gift present birthday party',
+  '🎈': 'balloon party celebrate',
+  '🪄': 'magic wand',
+  '🎊': 'confetti party celebrate',
+  '🎉': 'party tada confetti celebrate',
+  '❤️': 'red heart love like',
+  '🧡': 'orange heart love',
+  '💛': 'yellow heart love',
+  '💚': 'green heart love',
+  '💙': 'blue heart love',
+  '💜': 'purple heart love syncstream',
+  '🖤': 'black heart',
+  '🤍': 'white heart',
+  '💔': 'broken heart sad',
+  '💖': 'sparkling heart love',
+  '✨': 'sparkles stars magic shine',
+  '🔥': 'fire hot lit flame',
+  '💯': '100 hundred perfect score',
+  '✅': 'check done yes ok',
+  '🇮🇳': 'india flag',
+  '🇺🇸': 'usa america flag',
 };
 
 const emojiCategories = [
@@ -2249,7 +2801,7 @@ const emojiCategories = [
   {
     name: 'Objects & Devices',
     icon: '💡',
-    emojis: ['⌚', '📱', '💻', '⌨️', '🖱️', '🖨️', '📺', '📷', '📹', '📼', '🔍', '🔎', '💡', '🔦', '🏮', '🪔', '📔', '📕', '📖', '📗', '📘', '📙', '📚', '📓', '📒', '📃', '📜', '📄', '¼', '📊', '📋', '📌', '📍', '📎', '📏', '📐', '✂️', '🗃️', '🗑️', '🔒', '🔓', '🔏', '🔐', '🔑', '🗝️', '🔨', '🪓', '⛏️', '🛠️', '🛡️', '🪚', '🔧', '🔩', '⚙️', '⚖️', '🔗', '⛓️', '🪝', '🧰', '🧲', '🪜', '🔬', '🔭', '📡', '💉', '💊', '🩹', '🪒', '🧴', '🧻', '🧼', '🧽', '🪠', '🧹', '🧺', '🚪', '🪞', '🪟', '🪑', '🛋️', '🛏️', '🧸', '🖼️', '🛍️', '🎁', '🎈', '🎏', '🎀', '🪄', '🪅', '🎊', '🎉']
+    emojis: ['⌚', '📱', '💻', '⌨️', '🖱️', '🖨️', '📺', '📷', '📹', '📼', '🔍', '🔎', '💡', '🔦', '🏮', '🪔', '📔', '📕', '📖', '📗', '📘', '📙', '📚', '📓', '📒', '📃', '📜', '📄', '📰', '📊', '📋', '📌', '📍', '📎', '📏', '📐', '✂️', '🗃️', '🗑️', '🔒', '🔓', '🔏', '🔐', '🔑', '🗝️', '🔨', '🪓', '⛏️', '🛠️', '🛡️', '🪚', '🔧', '🔩', '⚙️', '⚖️', '🔗', '⛓️', '🪝', '🧰', '🧲', '🪜', '🔬', '🔭', '📡', '💉', '💊', '🩹', '🪒', '🧴', '🧻', '🧼', '🧽', '🪠', '🧹', '🧺', '🚪', '🪞', '🪟', '🪑', '🛋️', '🛏️', '🧸', '🖼️', '🛍️', '🎁', '🎈', '🎏', '🎀', '🪄', '🪅', '🎊', '🎉']
   },
   {
     name: 'Symbols & Flags',
