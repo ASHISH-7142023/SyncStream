@@ -1052,7 +1052,7 @@ const RoomChatPage: React.FC = () => {
 
       {/* Main Chat Area */}
       <main 
-        className="flex-1 flex flex-col min-w-0 bg-[#0f111a] relative"
+        className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#0f111a] relative"
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
@@ -1202,10 +1202,13 @@ const RoomChatPage: React.FC = () => {
           </div>
         </header>
  
+        {/* Scrollable wrapper when Whiteboard is active (especially during a video call) */}
+        <div className={activeView === 'whiteboard' ? 'flex-1 min-h-0 overflow-y-auto flex flex-col' : 'flex-1 min-h-0 flex flex-col overflow-hidden'}>
+
         {/* WebRTC Video Grid (Always rendered for voice channels, conditionally for text channels) */}
         {(inCall || room?.isVoiceChannel) && (
-          <div className={room?.isVoiceChannel ? "flex-1 w-full h-full p-6 flex flex-col items-center justify-center relative bg-[#0f111a]" : ""}>
-            {room?.isVoiceChannel && !inCall && (
+          <div className={room?.isVoiceChannel && activeView !== 'whiteboard' ? "flex-1 w-full h-full p-6 flex flex-col items-center justify-center relative bg-[#0f111a] overflow-y-auto" : "shrink-0"}>
+            {room?.isVoiceChannel && !inCall && activeView !== 'whiteboard' && (
               <div className="flex flex-col items-center justify-center h-full text-center space-y-4">
                 <div className="w-20 h-20 bg-brand-500/20 rounded-full flex items-center justify-center text-brand-400 text-3xl shrink-0 aspect-square mb-2 shadow-[0_0_20px_rgba(139,92,246,0.3)]">
                   <i className="fa-solid fa-volume-high"></i>
@@ -1222,7 +1225,7 @@ const RoomChatPage: React.FC = () => {
             )}
             
             {inCall && (
-              <div className={room?.isVoiceChannel ? "w-full max-w-6xl h-full flex flex-col" : ""}>
+              <div className={room?.isVoiceChannel && activeView !== 'whiteboard' ? "w-full max-w-6xl h-full flex flex-col" : "w-full"}>
                 <VideoGrid
                   localStream={localStream}
                   remoteStreams={remoteStreams}
@@ -1235,6 +1238,7 @@ const RoomChatPage: React.FC = () => {
                   leaveCall={leaveCall}
                   presenceUsers={presenceUsers}
                   currentUsername={user?.username || 'You'}
+                  compact={activeView === 'whiteboard'}
                 />
               </div>
             )}
@@ -2037,11 +2041,12 @@ const RoomChatPage: React.FC = () => {
         </>
         )}
 
-        {!room?.isVoiceChannel && activeView === 'whiteboard' && (
-          <div className="flex-1 w-full h-full p-4 min-h-[400px]">
+        {activeView === 'whiteboard' && (
+          <div className="w-full p-4 flex-1 min-h-[620px] shrink-0">
             <Whiteboard roomId={roomId || ''} />
           </div>
         )}
+        </div>
       </main>
 
       {/* Right Sidebar */}

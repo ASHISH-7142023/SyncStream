@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { useSocket } from '../../context/SocketContext';
 import type { WhiteboardAction } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
@@ -8,14 +8,15 @@ interface WhiteboardProps {
   roomId: string;
 }
 
-export /**
+/**
  * Interactive collaborative canvas using WebSockets for stroke syncing.
  */
-const Whiteboard: React.FC<WhiteboardProps> = ({ roomId }) => {
+export const Whiteboard: React.FC<WhiteboardProps> = ({ roomId }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const strokesRef = useRef<WhiteboardAction[]>([]);
   const { user } = useAuth();
-  const { subscribeToWhiteboard, sendWhiteboardAction } = useSocket();
+  const { subscribeToWhiteboard, sendWhiteboardAction, connectionStatus } = useSocket();
 
   const [isDrawing, setIsDrawing] = useState(false);
   const [color, setColor] = useState('#a78bfa');
@@ -24,78 +25,9 @@ const Whiteboard: React.FC<WhiteboardProps> = ({ roomId }) => {
   
   const lastPos = useRef<{ x: number; y: number } | null>(null);
 
-  useEffect(() => {
-    // 1. Fetch initial state
-    api.get(`/api/rooms/${roomId}/whiteboard`).then((res) => {
-      const strokes: WhiteboardAction[] = res.data;
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      
-      // Clear before drawing initial
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      
-      strokes.forEach(stroke => {
-        if (stroke.type === 'CLEAR') {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-        } else {
-          drawStroke(stroke);
-        }
-      });
-    }).catch(console.error);
-
-    // 2. Subscribe to live changes
-    const unsubscribe = subscribeToWhiteboard(roomId, (action) => {
-      // Ignore our own echo if we want, but since STOMP usually loops back, 
-      // we can either rely on the echo or draw optimistic. 
-      // We will draw optimistically, so we should ignore our own echo
-      if (action.userId !== user?.id) {
-        if (action.type === 'CLEAR') {
-          const canvas = canvasRef.current;
-          if (canvas) {
-            const ctx = canvas.getContext('2d');
-            ctx?.clearRect(0, 0, canvas.width, canvas.height);
-          }
-        } else {
-          drawStroke(action);
-        }
-      }
-    });
-
-    return () => {
-      unsubscribe();
-    };
-  }, [roomId, subscribeToWhiteboard, user]);
-
-  useEffect(() => {
-    // Handle resize
-    const handleResize = () => {
-      const canvas = canvasRef.current;
-      const container = containerRef.current;
-      if (canvas && container) {
-        // We preserve drawing data on resize
-        const ctx = canvas.getContext('2d');
-        const imageData = ctx?.getImageData(0, 0, canvas.width, canvas.height);
-        
-        canvas.width = container.clientWidth;
-        canvas.height = container.clientHeight;
-        
-        if (imageData && ctx) {
-          ctx.putImageData(imageData, 0, 0);
-        }
-      }
-    };
-
-    window.addEventListener('resize', handleResize);
-    handleResize(); // Initial sizing
-
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  const drawStroke = (action: WhiteboardAction) => {
+  const drawStroke = useCallback((action: WhiteboardAction) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || canvas.width === 0 || canvas.height === 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -118,14 +50,91 @@ const Whiteboard: React.FC<WhiteboardProps> = ({ roomId }) => {
     
     // Reset to default
     ctx.globalCompositeOperation = 'source-over';
-  };
+  }, []);
+
+  const redrawAll = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || canvas.width === 0 || canvas.height === 0) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    strokesRef.current.forEach((stroke) => {
+      if (stroke.type === 'CLEAR') {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      } else {
+        drawStroke(stroke);
+      }
+    });
+  }, [drawStroke]);
+
+  useEffect(() => {
+    // 1. Fetch initial state
+    api.get(`/api/rooms/${roomId}/whiteboard`).then((res) => {
+      const strokes: WhiteboardAction[] = res.data || [];
+      strokesRef.current = strokes;
+      redrawAll();
+    }).catch(console.error);
+  }, [roomId, redrawAll]);
+
+  useEffect(() => {
+    if (connectionStatus !== 'CONNECTED') return;
+
+    // 2. Subscribe to live changes once STOMP is connected
+    const unsubscribe = subscribeToWhiteboard(roomId, (action) => {
+      if (action.userId !== user?.id) {
+        if (action.type === 'CLEAR') {
+          strokesRef.current = [];
+        } else {
+          strokesRef.current.push(action);
+        }
+        redrawAll();
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [roomId, subscribeToWhiteboard, connectionStatus, user?.id, redrawAll]);
+
+  useEffect(() => {
+    const resizeCanvas = () => {
+      const canvas = canvasRef.current;
+      const container = containerRef.current;
+      if (!canvas || !container) return;
+
+      const targetWidth = Math.max(container.clientWidth, 960);
+      const targetHeight = Math.max(container.clientHeight, 640);
+
+      if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        redrawAll();
+      }
+    };
+
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      observer = new ResizeObserver(resizeCanvas);
+      observer.observe(containerRef.current);
+    }
+
+    return () => {
+      window.removeEventListener('resize', resizeCanvas);
+      observer?.disconnect();
+    };
+  }, [redrawAll]);
 
   const getCoordinates = (e: React.MouseEvent | React.TouchEvent) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
     
-    let clientX, clientY;
+    let clientX: number, clientY: number;
     if ('touches' in e) {
       clientX = e.touches[0].clientX;
       clientY = e.touches[0].clientY;
@@ -136,8 +145,8 @@ const Whiteboard: React.FC<WhiteboardProps> = ({ roomId }) => {
     
     // Return relative coordinates (0 to 1) for responsive drawing
     return {
-      x: (clientX - rect.left) / canvas.width,
-      y: (clientY - rect.top) / canvas.height
+      x: (clientX - rect.left) / rect.width,
+      y: (clientY - rect.top) / rect.height
     };
   };
 
@@ -171,7 +180,8 @@ const Whiteboard: React.FC<WhiteboardProps> = ({ roomId }) => {
       userId: user.id
     };
 
-    // Draw optimistic
+    // Draw optimistic and keep stroke history for resize/redraw
+    strokesRef.current.push(action);
     drawStroke(action);
     // Send to server
     sendWhiteboardAction(roomId, action);
@@ -186,30 +196,27 @@ const Whiteboard: React.FC<WhiteboardProps> = ({ roomId }) => {
       prevX: 0, prevY: 0, currentX: 0, currentY: 0,
       color: '#000000', size: 1, userId: user.id
     };
-    const canvas = canvasRef.current;
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      ctx?.clearRect(0, 0, canvas.width, canvas.height);
-    }
+    strokesRef.current = [];
+    redrawAll();
     sendWhiteboardAction(roomId, action);
   };
 
   return (
     <div className="flex flex-col h-full w-full bg-[#151723] rounded-xl overflow-hidden border border-white/5 relative">
       {/* Toolbar */}
-      <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-[#1f2233]/90 backdrop-blur-md px-4 py-2 rounded-full shadow-2xl flex items-center gap-4 z-10 border border-white/10">
+      <div className="sticky top-3 mx-auto mt-3 bg-[#1f2233]/95 backdrop-blur-md px-4 py-2 rounded-full shadow-2xl flex items-center gap-4 z-10 border border-white/10 shrink-0">
         
         <div className="flex items-center gap-2 border-r border-white/10 pr-4">
           <button 
             onClick={() => setMode('DRAW')}
-            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${mode === 'DRAW' ? 'bg-brand-500 text-white' : 'text-text-muted hover:bg-white/10 hover:text-white'}`}
+            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${mode === 'DRAW' ? 'bg-brand-500 text-white' : 'text-text-muted hover:bg-white/10 hover:text-white'}`}
             title="Pen"
           >
             <i className="fa-solid fa-pen"></i>
           </button>
           <button 
             onClick={() => setMode('ERASE')}
-            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${mode === 'ERASE' ? 'bg-brand-500 text-white' : 'text-text-muted hover:bg-white/10 hover:text-white'}`}
+            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${mode === 'ERASE' ? 'bg-brand-500 text-white' : 'text-text-muted hover:bg-white/10 hover:text-white'}`}
             title="Eraser"
           >
             <i className="fa-solid fa-eraser"></i>
@@ -241,17 +248,17 @@ const Whiteboard: React.FC<WhiteboardProps> = ({ roomId }) => {
 
         <button 
           onClick={clearBoard}
-          className="text-red-400 hover:text-red-300 transition-colors text-sm font-medium flex items-center gap-2"
+          className="text-red-400 hover:text-red-300 transition-colors text-sm font-medium flex items-center gap-2 cursor-pointer"
         >
           <i className="fa-solid fa-trash-can"></i>
           Clear
         </button>
       </div>
 
-      {/* Canvas Area */}
+      {/* Scrollable Canvas Area */}
       <div 
         ref={containerRef} 
-        className="flex-1 w-full h-full cursor-crosshair relative touch-none"
+        className="flex-1 w-full min-h-0 overflow-auto relative mt-2"
       >
         <canvas
           ref={canvasRef}
@@ -262,7 +269,7 @@ const Whiteboard: React.FC<WhiteboardProps> = ({ roomId }) => {
           onTouchStart={startDrawing}
           onTouchMove={draw}
           onTouchEnd={stopDrawing}
-          className="absolute inset-0 w-full h-full"
+          className="block cursor-crosshair touch-none"
         />
       </div>
     </div>
