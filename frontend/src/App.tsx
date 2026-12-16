@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
 import { WebRTCProvider } from './context/WebRTCContext';
+import { VoiceLoungeProvider } from './context/VoiceLoungeContext';
 import { NotificationProvider } from './context/NotificationContext';
 import { ToastProvider } from './context/ToastContext';
 import SystemStatusBanner from './components/ui/SystemStatusBanner';
@@ -66,11 +67,13 @@ function AppContent() {
         <Route element={
           <ProtectedRoute>
             <SocketProvider>
-              <WebRTCProvider>
-                <NotificationProvider>
-                  <AppLayout />
-                </NotificationProvider>
-              </WebRTCProvider>
+              <VoiceLoungeProvider>
+                <WebRTCProvider>
+                  <NotificationProvider>
+                    <AppLayout />
+                  </NotificationProvider>
+                </WebRTCProvider>
+              </VoiceLoungeProvider>
             </SocketProvider>
           </ProtectedRoute>
         }>

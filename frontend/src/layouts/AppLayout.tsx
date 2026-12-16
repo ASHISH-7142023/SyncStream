@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import api from '../services/api';
 import CreateRoomModal from '../components/modals/CreateRoomModal';
 import { VideoCall } from '../components/VideoCall';
+import { VoiceLoungeDock } from '../components/chat/VoiceLoungeDock';
 import { GlobalSearchModal } from '../components/modals/GlobalSearchModal';
 import { SettingsModal } from '../components/modals/SettingsModal';
 
@@ -101,6 +102,9 @@ const AppLayout: React.FC = () => {
 
       {/* Global Picture-in-Picture Video Call Overlay */}
       <VideoCall />
+
+      {/* Persistent Voice Lounge Floating Dock when outside room sidebar */}
+      {!location.pathname.startsWith('/rooms/') && <VoiceLoungeDock variant="floating" />}
     </div>
   );
 };

@@ -7,7 +7,7 @@
       "warn",
       {
         "allowConstantExport": true,
-        "allowExportNames": ["useAuth", "useSocket", "useWebRTC", "useToast", "useNotification"]
+        "allowExportNames": ["useAuth", "useSocket", "useWebRTC", "useVoiceLounge", "useToast", "useNotification"]
       }
     ]
   }

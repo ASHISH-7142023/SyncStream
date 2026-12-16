@@ -17,6 +17,8 @@ import { useNotification } from '../context/NotificationContext';
 import { E2EEAttachment } from '../components/chat/E2EEAttachment';
 import type { GalleryImage } from '../components/modals/ImageGalleryModal';
 import { TicTacToeBoard } from '../components/chat/games/TicTacToeBoard';
+import { VoiceLoungeSidebarSection } from '../components/chat/VoiceLoungeSidebarSection';
+import { VoiceLoungeDock } from '../components/chat/VoiceLoungeDock';
 import { Virtuoso } from 'react-virtuoso';
 import type { VirtuosoHandle } from 'react-virtuoso';
 import { motion } from 'framer-motion';
@@ -1079,6 +1081,14 @@ const RoomChatPage: React.FC = () => {
             </li>
           </ul>
 
+          <VoiceLoungeSidebarSection
+            voiceRooms={rooms.filter((r: any) => (r.isVoiceChannel || r.voiceChannel) && !(r.isDirectMessage || r.directMessage))}
+            activeChatRoomId={roomId}
+            presenceUsers={presenceUsers}
+            onOpenCreateModal={onOpenCreateModal}
+            onOpenRoomChat={(targetRoomId) => navigate(`/rooms/${targetRoomId}`)}
+          />
+
           <div>
             <div className="flex items-center justify-between px-3 mb-2">
               <h3 className="text-xs font-semibold text-text-muted tracking-wider">ROOMS</h3>
@@ -1087,7 +1097,9 @@ const RoomChatPage: React.FC = () => {
               </button>
             </div>
             <ul className="space-y-0.5">
-              {rooms.map((r: any) => {
+              {rooms
+                .filter((r: any) => !(r.isVoiceChannel || r.voiceChannel) || (r.isDirectMessage || r.directMessage))
+                .map((r: any) => {
                 const isActive = r.id === roomId;
                 const unreadCount = unreadRoomCounts[r.id] || 0;
                 const hasMention = notifications.some(n => !n.read && n.referenceId === r.id && n.type === 'MENTION');
@@ -1148,6 +1160,9 @@ const RoomChatPage: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Persistent Voice Lounge Controls Dock */}
+        <VoiceLoungeDock variant="sidebar" />
 
         {/* Profile Info block */}
         <div className="p-4 border-t border-obsidian-700 mt-auto flex items-center justify-between cursor-pointer hover:bg-obsidian-700 transition-colors" onClick={() => navigate('/profile')}>

@@ -6,6 +6,7 @@ import { getAvatarForUser } from '../utils/avatarHelper';
 import { useToast } from '../context/ToastContext';
 import UpgradeProModal from '../components/modals/UpgradeProModal';
 import { NotificationBell } from '../components/notifications/NotificationBell';
+import { useVoiceLounge } from '../context/VoiceLoungeContext';
 
 interface Room {
   id: string;
@@ -13,7 +14,9 @@ interface Room {
   description?: string;
   isPrivate?: boolean;
   isDirectMessage?: boolean;
+  directMessage?: boolean;
   isVoiceChannel?: boolean;
+  voiceChannel?: boolean;
 }
 
 /**
@@ -34,6 +37,7 @@ const RoomsPage: React.FC = () => {
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
   const [showUpgradePro, setShowUpgradePro] = useState(false);
   const { addToast } = useToast();
+  const { lounges, activeLoungeId, joinLounge, leaveLounge } = useVoiceLounge();
 
   const handleJoinAndNavigate = async (room: Room) => {
     try {
@@ -328,6 +332,7 @@ const RoomsPage: React.FC = () => {
                 {filteredRooms.map((room, idx) => {
                   const colorClass = roomColors[idx % roomColors.length];
                   const isDevelopers = room.name.toLowerCase() === 'developers';
+                  const isVoice = Boolean(room.isVoiceChannel || room.voiceChannel);
                   return (
                     <div 
                       key={room.id}
@@ -342,12 +347,39 @@ const RoomsPage: React.FC = () => {
                         <div className="absolute left-0 top-0 bottom-0 w-1 bg-[#6366f1] rounded-l-2xl"></div>
                       )}
                       <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-inner text-2xl font-light ${colorClass}`}>
-                        #
+                        {isVoice ? '🔊' : '#'}
                       </div>
                       <div className="flex-grow min-w-0 text-left">
-                        <h3 className="text-base font-semibold text-bright truncate mb-0.5 group-hover:text-brand transition-colors">{room.name}</h3>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-base font-semibold text-bright truncate mb-0.5 group-hover:text-brand transition-colors">{room.name}</h3>
+                          {isVoice && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 shrink-0">
+                              Voice Lounge ({(lounges[room.id] || []).length})
+                            </span>
+                          )}
+                        </div>
                         <p className="text-sm text-dim truncate">{room.description || 'No description provided.'}</p>
                       </div>
+                      {isVoice && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (activeLoungeId === room.id) {
+                              leaveLounge();
+                            } else {
+                              joinLounge(room.id, room.name);
+                            }
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                            activeLoungeId === room.id
+                              ? 'bg-red-500/20 text-red-300 border border-red-500/30 hover:bg-red-500/30'
+                              : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30'
+                          }`}
+                        >
+                          {activeLoungeId === room.id ? 'Leave Voice' : 'Drop In'}
+                        </button>
+                      )}
                       <div className="flex items-center gap-6 shrink-0 text-sm">
                         <div className="text-center min-w-[3rem]">
                           <div className="flex items-center justify-center gap-1.5 text-bright font-medium">

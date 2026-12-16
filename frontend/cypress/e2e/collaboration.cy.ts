@@ -56,8 +56,34 @@ describe('Collaboration & Dynamic Profile Flows', () => {
           ownerId: 'user-1',
           members: ['user-1'],
         },
+        {
+          id: 'voice-lounge',
+          name: 'voice-lounge',
+          description: 'Always-on drop-in audio lounge',
+          isVoiceChannel: true,
+          ownerId: 'system',
+          members: ['user-1'],
+        },
       ],
     }).as('getRooms');
+
+    cy.intercept('GET', '**/api/rooms/voice-lounges', {
+      statusCode: 200,
+      body: {
+        'voice-lounge': [
+          {
+            roomId: 'voice-lounge',
+            userId: 'user-2',
+            username: 'teammate',
+            avatar: '🦊',
+            muted: false,
+            deafened: false,
+            speaking: true,
+            pttActive: false,
+          },
+        ],
+      },
+    }).as('getVoiceLounges');
 
     cy.intercept('GET', '**/api/rooms/room-1', {
       statusCode: 200,
@@ -187,5 +213,16 @@ describe('Collaboration & Dynamic Profile Flows', () => {
       { force: true }
     );
     cy.contains('diagram.png').should('exist');
+
+    // Persistent Drop-In Voice Lounge sidebar, one-click join, Mute/Deafen/PTT dock
+    cy.contains('VOICE LOUNGES').should('exist');
+    cy.contains('teammate').should('exist');
+    cy.contains('button', 'voice-lounge').click({ force: true });
+    cy.get('[data-testid="voice-lounge-dock"]').should('exist');
+    cy.contains('Voice Connected').should('exist');
+    cy.get('[data-testid="voice-lounge-dock"]').contains('button', 'PTT').click({ force: true });
+    cy.contains('Hold Space or Hold Here to Talk').should('exist');
+    cy.get('button[title="Disconnect from Voice Lounge"]').click({ force: true });
+    cy.get('[data-testid="voice-lounge-dock"]').should('not.exist');
   });
 });
