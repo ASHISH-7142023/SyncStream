@@ -45,7 +45,9 @@ public class RedisConfig {
             MessageListenerAdapter presenceListenerAdapter,
             MessageListenerAdapter webrtcListenerAdapter,
             MessageListenerAdapter notificationListenerAdapter,
-            MessageListenerAdapter readReceiptListenerAdapter) {
+            MessageListenerAdapter readReceiptListenerAdapter,
+            MessageListenerAdapter voiceLoungeListenerAdapter,
+            MessageListenerAdapter voiceSignalListenerAdapter) {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(connectionFactory);
         
@@ -66,6 +68,10 @@ public class RedisConfig {
         
         // Listen to read receipts: syncstream:read_receipts:*
         container.addMessageListener(readReceiptListenerAdapter, new PatternTopic("syncstream:read_receipts:*"));
+
+        // Listen to voice lounges: syncstream:voice_lounge & syncstream:voice_signal:*
+        container.addMessageListener(voiceLoungeListenerAdapter, new ChannelTopic("syncstream:voice_lounge"));
+        container.addMessageListener(voiceSignalListenerAdapter, new PatternTopic("syncstream:voice_signal:*"));
         
         return container;
     }
@@ -98,6 +104,16 @@ public class RedisConfig {
     @Bean
     public MessageListenerAdapter readReceiptListenerAdapter(RedisMessageSubscriber subscriber) {
         return new MessageListenerAdapter(subscriber, "handleReadReceiptMessage");
+    }
+
+    @Bean
+    public MessageListenerAdapter voiceLoungeListenerAdapter(RedisMessageSubscriber subscriber) {
+        return new MessageListenerAdapter(subscriber, "handleVoiceLoungeMessage");
+    }
+
+    @Bean
+    public MessageListenerAdapter voiceSignalListenerAdapter(RedisMessageSubscriber subscriber) {
+        return new MessageListenerAdapter(subscriber, "handleVoiceSignalMessage");
     }
 }
 

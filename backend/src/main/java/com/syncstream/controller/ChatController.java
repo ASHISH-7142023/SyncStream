@@ -1,6 +1,7 @@
 package com.syncstream.controller;
 
 import com.syncstream.dto.ChatMessageRequest;
+import com.syncstream.dto.VoiceLoungeEventDto;
 import com.syncstream.dto.WebRtcSignalDto;
 import com.syncstream.dto.ReadReceiptDto;
 import com.syncstream.model.Message;
@@ -11,6 +12,7 @@ import com.syncstream.service.MessageService;
 import com.syncstream.service.PresenceService;
 import com.syncstream.service.ReadReceiptService;
 import com.syncstream.service.RoomService;
+import com.syncstream.service.VoiceLoungeService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
@@ -44,6 +46,9 @@ public class ChatController {
 
     @Autowired
     private RedisMessagePublisher redisMessagePublisher;
+
+    @Autowired
+    private VoiceLoungeService voiceLoungeService;
 
     @MessageMapping("/rooms/{roomId}/message")
     public void handleRoomMessage(
@@ -285,6 +290,77 @@ public class ChatController {
         if (user != null) {
             presenceService.heartbeat(user.getId());
         }
+    }
+
+    @MessageMapping("/voice-lounges/{roomId}/join")
+    public void handleVoiceLoungeJoin(
+            @DestinationVariable String roomId,
+            @Payload(required = false) Map<String, Object> payload,
+            Principal principal) {
+        User user = getUserFromPrincipal(principal);
+        if (user == null) {
+            return;
+        }
+        if (!roomService.canJoinVoiceLounge(roomId, user.getId()) && !roomService.isMember(roomId, user.getId())) {
+            return;
+        }
+
+        boolean muted = payload != null && Boolean.TRUE.equals(payload.get("muted"));
+        boolean deafened = payload != null && Boolean.TRUE.equals(payload.get("deafened"));
+        boolean pttActive = payload != null && Boolean.TRUE.equals(payload.get("pttActive"));
+
+        for (VoiceLoungeEventDto event : voiceLoungeService.joinLounge(roomId, user, muted, deafened, pttActive)) {
+            redisMessagePublisher.publish("syncstream:voice_lounge", event);
+        }
+    }
+
+    @MessageMapping("/voice-lounges/{roomId}/leave")
+    public void handleVoiceLoungeLeave(
+            @DestinationVariable String roomId,
+            Principal principal) {
+        User user = getUserFromPrincipal(principal);
+        if (user == null) {
+            return;
+        }
+        VoiceLoungeEventDto event = voiceLoungeService.leaveLounge(roomId, user.getId());
+        redisMessagePublisher.publish("syncstream:voice_lounge", event);
+    }
+
+    @MessageMapping("/voice-lounges/{roomId}/state")
+    public void handleVoiceLoungeState(
+            @DestinationVariable String roomId,
+            @Payload Map<String, Object> payload,
+            Principal principal) {
+        User user = getUserFromPrincipal(principal);
+        if (user == null) {
+            return;
+        }
+        Boolean muted = payload.containsKey("muted") ? Boolean.TRUE.equals(payload.get("muted")) : null;
+        Boolean deafened = payload.containsKey("deafened") ? Boolean.TRUE.equals(payload.get("deafened")) : null;
+        Boolean speaking = payload.containsKey("speaking") ? Boolean.TRUE.equals(payload.get("speaking")) : null;
+        Boolean pttActive = payload.containsKey("pttActive") ? Boolean.TRUE.equals(payload.get("pttActive")) : null;
+
+        VoiceLoungeEventDto event = voiceLoungeService.updateParticipantState(
+                roomId, user.getId(), muted, deafened, speaking, pttActive);
+        redisMessagePublisher.publish("syncstream:voice_lounge", event);
+    }
+
+    @MessageMapping("/voice-lounges/{roomId}/signal")
+    public void handleVoiceLoungeSignal(
+            @DestinationVariable String roomId,
+            @Payload WebRtcSignalDto signal,
+            Principal principal) {
+        User user = getUserFromPrincipal(principal);
+        if (user == null) {
+            return;
+        }
+        if (!roomService.canJoinVoiceLounge(roomId, user.getId()) && !roomService.isMember(roomId, user.getId())) {
+            return;
+        }
+        signal.setRoomId(roomId);
+        signal.setSenderId(user.getId());
+        signal.setSenderUsername(user.getUsername());
+        redisMessagePublisher.publish("syncstream:voice_signal:" + roomId, signal);
     }
 
     private User getUserFromPrincipal(Principal principal) {

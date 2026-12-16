@@ -2,6 +2,7 @@ package com.syncstream.pubsub;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.syncstream.dto.UserPresenceDto;
+import com.syncstream.dto.VoiceLoungeEventDto;
 import com.syncstream.dto.WebRtcSignalDto;
 import com.syncstream.dto.ReadReceiptDto;
 import com.syncstream.model.Message;
@@ -99,6 +100,30 @@ public class RedisMessageSubscriber {
             }
         } catch (IOException e) {
             log.error("Failed to deserialize read receipt message", e);
+        }
+    }
+
+    public void handleVoiceLoungeMessage(String message) {
+        log.info("Received voice lounge update from Redis Pub/Sub: {}", message);
+        try {
+            VoiceLoungeEventDto event = objectMapper.readValue(unwrapJson(message), VoiceLoungeEventDto.class);
+            if (event.getRoomId() != null) {
+                messagingTemplate.convertAndSend("/topic/voice-lounges", event);
+            }
+        } catch (IOException e) {
+            log.error("Failed to deserialize voice lounge message", e);
+        }
+    }
+
+    public void handleVoiceSignalMessage(String message) {
+        log.info("Received voice lounge WebRTC signal from Redis Pub/Sub: {}", message);
+        try {
+            WebRtcSignalDto signalDto = objectMapper.readValue(unwrapJson(message), WebRtcSignalDto.class);
+            if (signalDto.getRoomId() != null) {
+                messagingTemplate.convertAndSend("/topic/voice-lounges/" + signalDto.getRoomId() + "/signal", signalDto);
+            }
+        } catch (IOException e) {
+            log.error("Failed to deserialize voice lounge WebRTC signal", e);
         }
     }
 }

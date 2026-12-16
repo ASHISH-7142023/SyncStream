@@ -1,5 +1,6 @@
 package com.syncstream.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -35,9 +36,11 @@ public class Room {
     private String description;
 
     @Builder.Default
+    @JsonProperty("isDirectMessage")
     private boolean isDirectMessage = false;
 
     @Builder.Default
+    @JsonProperty("isVoiceChannel")
     private boolean isVoiceChannel = false;
 
     private String ownerId;

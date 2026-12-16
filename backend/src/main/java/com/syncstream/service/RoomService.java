@@ -44,7 +44,38 @@ public class RoomService {
         if (!roomRepository.existsByName("General")) {
             getOrCreateGlobalRoom("system");
         }
+        if (!roomRepository.existsByName("voice-lounge")) {
+            getOrCreateDefaultVoiceLounge("system");
+        }
         return roomRepository.findAll();
+    }
+
+    public Room getOrCreateDefaultVoiceLounge(String ownerId) {
+        return roomRepository.findByName("voice-lounge").orElseGet(() -> {
+            Room room = Room.builder()
+                    .id("voice-lounge")
+                    .name("voice-lounge")
+                    .description("Always-on drop-in audio lounge")
+                    .ownerId(ownerId)
+                    .isVoiceChannel(true)
+                    .members(new HashSet<>())
+                    .admins(new HashSet<>())
+                    .moderators(new HashSet<>())
+                    .bannedUsers(new HashSet<>())
+                    .createdAt(Instant.now())
+                    .build();
+            room.getMembers().add(ownerId);
+            room.getAdmins().add(ownerId);
+            return roomRepository.save(room);
+        });
+    }
+
+    public boolean canJoinVoiceLounge(String roomId, String userId) {
+        return roomRepository.findById(roomId)
+                .map(room -> room.isVoiceChannel()
+                        && !room.isDirectMessage()
+                        && (room.getBannedUsers() == null || !room.getBannedUsers().contains(userId)))
+                .orElse(false);
     }
 
     public Room getOrCreateGlobalRoom(String ownerId) {

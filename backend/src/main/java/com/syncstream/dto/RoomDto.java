@@ -1,5 +1,6 @@
 package com.syncstream.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -20,7 +21,9 @@ public class RoomDto {
     private String id;
     private String name;
     private String description;
+    @JsonProperty("isDirectMessage")
     private boolean isDirectMessage;
+    @JsonProperty("isVoiceChannel")
     private boolean isVoiceChannel;
     private String ownerId;
     private Set<String> members;

@@ -1,10 +1,12 @@
 package com.syncstream.listener;
 
 import com.syncstream.dto.UserPresenceDto;
+import com.syncstream.dto.VoiceLoungeEventDto;
 import com.syncstream.model.PresenceStatus;
 import com.syncstream.model.User;
 import com.syncstream.pubsub.RedisMessagePublisher;
 import com.syncstream.service.PresenceService;
+import com.syncstream.service.VoiceLoungeService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
@@ -28,6 +30,9 @@ public class WebSocketEventListener {
 
     @Autowired
     private RedisMessagePublisher redisMessagePublisher;
+
+    @Autowired
+    private VoiceLoungeService voiceLoungeService;
 
     @EventListener
     public void handleWebSocketConnectListener(SessionConnectedEvent event) {
@@ -55,6 +60,10 @@ public class WebSocketEventListener {
             
             UserPresenceDto presence = presenceService.updateUserStatus(user.getId(), PresenceStatus.OFFLINE);
             redisMessagePublisher.publish("syncstream:presence", presence);
+
+            for (VoiceLoungeEventDto loungeEvent : voiceLoungeService.removeUserFromAllLounges(user.getId())) {
+                redisMessagePublisher.publish("syncstream:voice_lounge", loungeEvent);
+            }
         }
     }
 }
