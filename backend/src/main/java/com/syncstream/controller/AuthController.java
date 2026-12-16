@@ -110,7 +110,13 @@ public class AuthController {
         SecurityContextHolder.getContext().setAuthentication(authentication);
         String jwt = tokenProvider.generateToken(authentication);
 
-        return ResponseEntity.ok(new AuthResponse(jwt, user.getId(), user.getUsername(), user.getGender(), user.getAvatar(), user.getBio(), user.getThemeColor(), user.getNotificationsEnabled(), user.getPublicKey(), user.getEncryptedPrivateKey()));
+        return ResponseEntity.ok(new AuthResponse(
+                jwt, user.getId(), user.getUsername(), user.getGender(), user.getAvatar(),
+                user.getBio(), user.getThemeColor(), user.getNotificationsEnabled(),
+                user.getPublicKey(), user.getEncryptedPrivateKey(),
+                user.getDisplayName(), user.getCreatedAt(), user.getTitle(), user.getLocation(),
+                user.getStatusEmoji(), user.getCustomStatusText(), user.getBadges()
+        ));
     }
 
     @PostMapping("/login")
@@ -136,7 +142,13 @@ public class AuthController {
             // Silently ignore auto-join failures
         }
 
-        return ResponseEntity.ok(new AuthResponse(jwt, user.getId(), user.getUsername(), user.getGender(), user.getAvatar(), user.getBio(), user.getThemeColor(), user.getNotificationsEnabled(), user.getPublicKey(), user.getEncryptedPrivateKey()));
+        return ResponseEntity.ok(new AuthResponse(
+                jwt, user.getId(), user.getUsername(), user.getGender(), user.getAvatar(),
+                user.getBio(), user.getThemeColor(), user.getNotificationsEnabled(),
+                user.getPublicKey(), user.getEncryptedPrivateKey(),
+                user.getDisplayName(), user.getCreatedAt(), user.getTitle(), user.getLocation(),
+                user.getStatusEmoji(), user.getCustomStatusText(), user.getBadges()
+        ));
     }
 
     @GetMapping("/me")
@@ -153,6 +165,11 @@ public class AuthController {
         response.put("gender", user.getGender());
         response.put("avatar", user.getAvatar());
         response.put("bio", user.getBio());
+        response.put("title", user.getTitle());
+        response.put("location", user.getLocation());
+        response.put("statusEmoji", user.getStatusEmoji());
+        response.put("customStatusText", user.getCustomStatusText());
+        response.put("badges", user.getBadges());
         response.put("themeColor", user.getThemeColor());
         response.put("notificationsEnabled", user.getNotificationsEnabled());
         response.put("publicKey", user.getPublicKey());

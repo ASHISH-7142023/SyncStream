@@ -12,6 +12,8 @@ interface User {
   gender?: string;
   avatar?: string;
   bio?: string;
+  title?: string;
+  location?: string;
   themeColor?: string;
   notificationsEnabled?: boolean;
   customStatusText?: string;
@@ -29,7 +31,7 @@ interface AuthContextType {
   logout: () => void;
   clearError: () => void;
   updateSettings: (themeColor?: string, notificationsEnabled?: boolean) => Promise<void>;
-  updateProfile: (data: { gender?: string; avatar?: string; bio?: string; themeColor?: string; statusEmoji?: string; customStatusText?: string; badges?: string[] }) => Promise<void>;
+  updateProfile: (data: { displayName?: string; gender?: string; avatar?: string; bio?: string; title?: string; location?: string; themeColor?: string; statusEmoji?: string; customStatusText?: string; badges?: string[] }) => Promise<void>;
   privateKey: CryptoKey | null;
 }
 
@@ -86,14 +88,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setError(null);
     try {
       const response = await api.post('/api/auth/login', { username: emailOrUsername, password });
-      const { token: receivedToken, userId, username: resUsername, gender, avatar, bio, themeColor, notificationsEnabled, publicKey, encryptedPrivateKey } = response.data;
+      const { token: receivedToken, userId, username: resUsername, gender, avatar, bio, themeColor, notificationsEnabled, publicKey, encryptedPrivateKey, displayName, createdAt, title, location, statusEmoji, customStatusText, badges } = response.data;
       
       localStorage.setItem('token', receivedToken);
       localStorage.setItem('username', resUsername);
       if (gender) localStorage.setItem('user-gender', gender);
       if (avatar) localStorage.setItem('user-avatar', avatar);
       setToken(receivedToken);
-      setUser({ id: userId, username: resUsername, gender, avatar, bio, themeColor, notificationsEnabled });
+      setUser({ id: userId, username: resUsername, gender, avatar, bio, themeColor, notificationsEnabled, displayName, createdAt, title, location, statusEmoji, customStatusText, badges });
       if (themeColor) document.documentElement.setAttribute('data-theme', themeColor);
       
       const { cryptoService } = await import('../services/cryptoService');
@@ -141,14 +143,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         publicKey: pubKeyBase64,
         encryptedPrivateKey: encryptedPrivKeyBase64
       });
-      const { token: receivedToken, userId, username: resUsername, themeColor, notificationsEnabled, bio } = response.data;
+      const { token: receivedToken, userId, username: resUsername, themeColor, notificationsEnabled, bio, createdAt, title, location } = response.data;
       
       localStorage.setItem('token', receivedToken);
       localStorage.setItem('username', resUsername);
       localStorage.setItem('user-gender', gender);
       localStorage.setItem('user-avatar', avatar);
       setToken(receivedToken);
-      setUser({ id: userId, username: resUsername, gender, avatar, bio, themeColor, notificationsEnabled });
+      setUser({ id: userId, username: resUsername, displayName, email, createdAt, title, location, gender, avatar, bio, themeColor, notificationsEnabled });
       if (themeColor) document.documentElement.setAttribute('data-theme', themeColor);
       
       setPrivateKey(keyPair.privateKey);
@@ -198,15 +200,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const updateProfile = async (data: { gender?: string; avatar?: string; bio?: string; themeColor?: string; statusEmoji?: string; customStatusText?: string; badges?: string[] }) => {
+  const updateProfile = async (data: { displayName?: string; gender?: string; avatar?: string; bio?: string; title?: string; location?: string; themeColor?: string; statusEmoji?: string; customStatusText?: string; badges?: string[] }) => {
     try {
       const response = await api.put('/api/users/profile', data);
       setUser(prev => prev ? { 
         ...prev, 
+        displayName: response.data.displayName,
         gender: response.data.gender,
         themeColor: response.data.themeColor,
         avatar: response.data.avatar,
         bio: response.data.bio,
+        title: response.data.title,
+        location: response.data.location,
         statusEmoji: response.data.statusEmoji,
         customStatusText: response.data.customStatusText,
         badges: response.data.badges

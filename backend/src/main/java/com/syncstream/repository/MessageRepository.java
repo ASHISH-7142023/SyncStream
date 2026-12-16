@@ -17,6 +17,12 @@ public interface MessageRepository extends MongoRepository<Message, String> {
     List<Message> findByRoomIdAndSequenceNumberGreaterThanOrderBySequenceNumberAsc(String roomId, Long sequenceNumber);
     long countByRoomIdAndSequenceNumberGreaterThan(String roomId, Long sequenceNumber);
     long countByRoomId(String roomId);
+    long countBySenderId(String senderId);
+    long countBySenderIdAndParentIdIsNotNull(String senderId);
+
+    @Query(value = "{ 'reactions': { $exists: true, $ne: {} } }", fields = "{ 'reactions': 1 }")
+    List<Message> findAllReactionMaps();
+
     List<Message> findByParentIdOrderByCreatedAtAsc(String parentId);
     
     Page<Message> findAllBy(TextCriteria criteria, Pageable pageable);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -28,17 +28,51 @@ const ProfilePage: React.FC = () => {
     onOpenCreateModal: () => void;
   }>();
 
-  const roomsCount = rooms ? rooms.length : 0;
-  const messagesCount = roomsCount * 12 + 8;
-  const threadsCount = Math.floor(roomsCount * 3.5);
-  const mentionsCount = Math.floor(roomsCount * 1.8);
-  const reactionsCount = roomsCount * 4;
-  const bookmarksCount = Math.min(7, roomsCount + 1);
+  const [stats, setStats] = useState({
+    roomsCount: rooms ? rooms.length : 0,
+    messagesCount: 0,
+    threadsCount: 0,
+    mentionsCount: 0,
+    reactionsCount: 0,
+    bookmarksCount: 0,
+  });
+
+  useEffect(() => {
+    let active = true;
+    const fetchStats = async () => {
+      try {
+        const res = await api.get('/api/users/me/stats');
+        if (active && res.data) {
+          setStats({
+            roomsCount: res.data.roomsCount ?? (rooms ? rooms.length : 0),
+            messagesCount: res.data.messagesCount ?? 0,
+            threadsCount: res.data.threadsCount ?? 0,
+            mentionsCount: res.data.mentionsCount ?? 0,
+            reactionsCount: res.data.reactionsCount ?? 0,
+            bookmarksCount: res.data.bookmarksCount ?? 0,
+          });
+        }
+      } catch {
+        // Fallback to local room count when offline
+      }
+    };
+    if (user?.id) {
+      fetchStats();
+    }
+    return () => { active = false; };
+  }, [user?.id, rooms]);
+
+  const roomsCount = stats.roomsCount;
+  const messagesCount = stats.messagesCount;
+  const threadsCount = stats.threadsCount;
+  const mentionsCount = stats.mentionsCount;
+  const reactionsCount = stats.reactionsCount;
+  const bookmarksCount = stats.bookmarksCount;
 
   const profileCompletionItems = [
     { label: 'Add profile picture', done: !!user?.avatar },
     { label: 'Set your display name', done: !!user?.displayName },
-    { label: 'Add about you', done: !!user?.bio || true }, // Just setting to true for now since bio has a hardcoded default string in state below
+    { label: 'Add about you', done: Boolean(user?.bio?.trim()) },
     { label: 'Verify your email', done: !!user?.email },
     { label: 'Join a room', done: roomsCount > 0 },
   ];
@@ -48,9 +82,38 @@ const ProfilePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'Overview' | 'Activity' | 'Rooms' | 'Preferences' | 'Security'>('Overview');
   const [showAllBadges, setShowAllBadges] = useState(false);
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
-  const [bio, setBio] = useState(user?.bio || 'Passionate about building scalable, real-time applications. I love clean code, great UX, and collaborating with amazing teams.');
+  const [bio, setBio] = useState(user?.bio || '');
+  const [title, setTitle] = useState(user?.title || '');
+  const [location, setLocation] = useState(user?.location || '');
   const [isEditingBio, setIsEditingBio] = useState(false);
-  const [tempBio, setTempBio] = useState(bio);
+  const [tempBio, setTempBio] = useState(user?.bio || '');
+  const [tempTitle, setTempTitle] = useState(user?.title || '');
+  const [tempLocation, setTempLocation] = useState(user?.location || '');
+  const [localTimeLabel, setLocalTimeLabel] = useState(() =>
+    new Intl.DateTimeFormat(undefined, { timeStyle: 'short', timeZoneName: 'short' }).format(new Date())
+  );
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setLocalTimeLabel(
+        new Intl.DateTimeFormat(undefined, { timeStyle: 'short', timeZoneName: 'short' }).format(new Date())
+      );
+    }, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    setBio(user?.bio || '');
+    setTempBio(user?.bio || '');
+    setTitle(user?.title || '');
+    setTempTitle(user?.title || '');
+    setLocation(user?.location || '');
+    setTempLocation(user?.location || '');
+  }, [user?.bio, user?.title, user?.location]);
+
+  const joinedLabel = user?.createdAt
+    ? `Joined ${new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(user.createdAt))}`
+    : 'Recently joined';
 
   const [statusEmoji, setStatusEmoji] = useState(user?.statusEmoji || '💭');
   const [customStatusText, setCustomStatusText] = useState(user?.customStatusText || '');
@@ -59,12 +122,14 @@ const ProfilePage: React.FC = () => {
 
   const handleSaveBio = async () => {
     try {
-      await updateProfile({ bio: tempBio });
+      await updateProfile({ bio: tempBio, title: tempTitle, location: tempLocation });
       setBio(tempBio);
+      setTitle(tempTitle);
+      setLocation(tempLocation);
       setIsEditingBio(false);
-      addToast('Bio updated successfully!', 'success');
-    } catch (e) {
-      addToast('Failed to update bio', 'error');
+      addToast('Profile details updated successfully!', 'success');
+    } catch {
+      addToast('Failed to update profile details', 'error');
     }
   };
 
@@ -92,7 +157,7 @@ const ProfilePage: React.FC = () => {
       await updateProfile({ statusEmoji, customStatusText, badges: userBadges });
       setIsEditingStatus(false);
       addToast('Status and badges updated!', 'success');
-    } catch (e) {
+    } catch {
       addToast('Failed to update status', 'error');
     }
   };
@@ -439,22 +504,22 @@ const ProfilePage: React.FC = () => {
                           <i className="fa-regular fa-copy text-xs"></i>
                         </button>
                       </div>
-                      <p className="text-slate-300 font-medium mb-1">Full Stack Developer at SyncStream</p>
-                      <p className="text-slate-400 text-sm mb-4">Building real-time experiences 🚀</p>
+                      <p className="text-slate-300 font-medium mb-1">{title || 'SyncStream Member'}</p>
+                      <p className="text-slate-400 text-sm mb-4">{customStatusText ? `${statusEmoji} ${customStatusText}` : (bio || 'No bio added yet.')}</p>
                       <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-xs text-slate-500">
                         <div className="flex items-center gap-1.5">
                           <i className="fa-regular fa-calendar"></i>
-                          <span>Joined May 12, 2024</span>
+                          <span>{joinedLabel}</span>
                         </div>
                         <span className="hidden sm:inline">•</span>
                         <div className="flex items-center gap-1.5">
                           <i className="fa-regular fa-clock"></i>
-                          <span>10:24 AM (UTC+0)</span>
+                          <span>{localTimeLabel}</span>
                         </div>
                         <span className="hidden sm:inline">•</span>
                         <div className="flex items-center gap-1.5">
                           <i className="fa-solid fa-location-dot"></i>
-                          <span>San Francisco, USA</span>
+                          <span>{location || 'Remote'}</span>
                         </div>
                       </div>
                     </div>
@@ -519,12 +584,36 @@ const ProfilePage: React.FC = () => {
                         <h3 className="text-base font-semibold text-white mb-4">About Me</h3>
                         {isEditingBio ? (
                           <div className="space-y-3">
-                            <textarea 
-                              value={tempBio}
-                              onChange={(e) => setTempBio(e.target.value)}
-                              className="w-full bg-obsidian-900 border border-obsidian-750 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-purple-500 resize-none outline-none"
-                              rows={3}
-                            />
+                            <div>
+                              <label className="text-xs font-semibold text-slate-400 mb-1 block">Title / Role</label>
+                              <input
+                                type="text"
+                                value={tempTitle}
+                                onChange={(e) => setTempTitle(e.target.value)}
+                                placeholder="e.g., Full Stack Developer"
+                                className="w-full bg-obsidian-900 border border-obsidian-750 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-xs font-semibold text-slate-400 mb-1 block">Location</label>
+                              <input
+                                type="text"
+                                value={tempLocation}
+                                onChange={(e) => setTempLocation(e.target.value)}
+                                placeholder="e.g., Bengaluru, India"
+                                className="w-full bg-obsidian-900 border border-obsidian-750 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-xs font-semibold text-slate-400 mb-1 block">About / Bio</label>
+                              <textarea 
+                                value={tempBio}
+                                onChange={(e) => setTempBio(e.target.value)}
+                                placeholder="Tell others a bit about yourself..."
+                                className="w-full bg-obsidian-900 border border-obsidian-750 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-purple-500 resize-none outline-none"
+                                rows={3}
+                              />
+                            </div>
                             <div className="flex gap-2">
                               <button onClick={handleSaveBio} className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded cursor-pointer transition-colors">Save</button>
                               <button onClick={() => setIsEditingBio(false)} className="px-3 py-1.5 bg-transparent border border-obsidian-600 text-slate-300 text-xs font-semibold rounded cursor-pointer">Cancel</button>
@@ -532,7 +621,7 @@ const ProfilePage: React.FC = () => {
                           </div>
                         ) : (
                           <>
-                            <p className="text-sm text-slate-400 leading-relaxed mb-5">{bio}</p>
+                            <p className="text-sm text-slate-400 leading-relaxed mb-5">{bio || 'No bio added yet. Click Edit About to customize your bio, title, and location.'}</p>
                             <button onClick={() => setIsEditingBio(true)} className="px-4 py-2 bg-obsidian-700 hover:bg-obsidian-600 text-slate-300 text-xs font-medium rounded-lg border border-obsidian-600 transition-all hover:scale-[1.03] active:scale-[0.97] cursor-pointer">
                               Edit About
                             </button>

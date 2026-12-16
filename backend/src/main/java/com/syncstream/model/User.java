@@ -54,6 +54,10 @@ public class User implements UserDetails {
 
     private String bio;
 
+    private String title;
+
+    private String location;
+
     private String statusEmoji;
 
     private String publicKey;

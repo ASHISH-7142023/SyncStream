@@ -12,5 +12,6 @@ import java.util.List;
 public interface NotificationRepository extends MongoRepository<Notification, String> {
     List<Notification> findByUserIdAndReadFalse(String userId);
     List<Notification> findByUserId(String userId, Sort sort);
+    long countByUserIdAndType(String userId, String type);
 }
 

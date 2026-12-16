@@ -7,7 +7,10 @@ import lombok.Data;
  * Payload for user profile update operations.
  */
 public class UpdateProfileRequest {
+    private String displayName;
     private String bio;
+    private String title;
+    private String location;
     private String statusEmoji;
     private String customStatusText;
     private String themeColor;
