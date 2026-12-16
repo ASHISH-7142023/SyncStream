@@ -1,0 +1,23 @@
+# Production Spring profile: requires explicit secrets from environment variables (fail fast if omitted).
+spring:
+  data:
+    mongodb:
+      uri: ${SPRING_DATA_MONGODB_URI}
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+
+app:
+  giphy:
+    api-key: ${GIPHY_API_KEY:}
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration: ${JWT_EXPIRATION:86400000}
+  cors:
+    allowed-origins: ${FRONTEND_URL}
+
+vapid:
+  public.key: ${VAPID_PUBLIC_KEY:}
+  private.key: ${VAPID_PRIVATE_KEY:}
+  subject: ${VAPID_SUBJECT:mailto:admin@syncstream.com}

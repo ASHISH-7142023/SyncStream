@@ -19,8 +19,9 @@ spring:
 
 app:
   giphy:
-    api-key: ${GIPHY_API_KEY:dc6zaTOxFJmzC}
+    api-key: ${GIPHY_API_KEY:}
   jwt:
+    # Local development fallback only; set JWT_SECRET explicitly in production (e.g. SPRING_PROFILES_ACTIVE=prod)
     secret: ${JWT_SECRET:5573796e6353747265616d53757065725365637265744b65793230323623}
     expiration: ${JWT_EXPIRATION:86400000} # 24 hours in ms
   cors:
@@ -29,7 +30,7 @@ app:
 vapid:
   public.key: ${VAPID_PUBLIC_KEY:}
   private.key: ${VAPID_PRIVATE_KEY:}
-  subject: mailto:admin@syncstream.com
+  subject: ${VAPID_SUBJECT:mailto:admin@syncstream.com}
 
 management:
   endpoints:
