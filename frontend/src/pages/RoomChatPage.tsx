@@ -17,6 +17,7 @@ import { useNotification } from '../context/NotificationContext';
 import { E2EEAttachment } from '../components/chat/E2EEAttachment';
 import type { GalleryImage } from '../components/modals/ImageGalleryModal';
 import { TicTacToeBoard } from '../components/chat/games/TicTacToeBoard';
+import { DEFAULT_SKRIBBL_URL, extractSkribblUrl, normalizeSkribblUrl } from '../utils/skribblHelper';
 import { VoiceLoungeSidebarSection } from '../components/chat/VoiceLoungeSidebarSection';
 import { VoiceLoungeDock } from '../components/chat/VoiceLoungeDock';
 import { Virtuoso } from 'react-virtuoso';
@@ -24,13 +25,15 @@ import type { VirtuosoHandle } from 'react-virtuoso';
 import { motion } from 'framer-motion';
 
 const RoomDetailsModal = lazy(() => import('../components/modals/RoomDetailsModal'));
-const UpgradeProModal = lazy(() => import('../components/modals/UpgradeProModal'));
 const CreatePollModal = lazy(() => import('../components/modals/CreatePollModal'));
 const ImageGalleryModal = lazy(() =>
   import('../components/modals/ImageGalleryModal').then((m) => ({ default: m.ImageGalleryModal }))
 );
 const Whiteboard = lazy(() =>
   import('../components/chat/Whiteboard').then((m) => ({ default: m.Whiteboard }))
+);
+const SkribblPanel = lazy(() =>
+  import('../components/chat/games/SkribblPanel').then((m) => ({ default: m.SkribblPanel }))
 );
 
 const VanishTimer: React.FC<{
@@ -198,7 +201,7 @@ const RoomChatPage: React.FC = () => {
 
   const SLASH_COMMANDS = [
     { command: '/poll', description: 'Create a new poll' },
-    { command: '/roll', description: 'Roll a random number (1-100)' },
+    { command: '/skribbl', description: 'Play Skribbl.io (Draw & Guess)' },
     { command: '/shrug', description: 'Append ¯\\_(ツ)_/¯' },
     { command: '/tictactoe', description: 'Start a game of Tic-Tac-Toe' },
     { command: '/addemoji', description: 'Upload a custom emoji (attach an image and type /addemoji <name>)' },
@@ -207,24 +210,45 @@ const RoomChatPage: React.FC = () => {
 
   const filteredCommands = SLASH_COMMANDS.filter(c => c.command.startsWith(commandFilter.toLowerCase()));
 
-  const executeCommand = (cmd: string) => {
+  const shareSkribblInvite = (url: string, actionLabel = 'started a game of Skribbl.io') => {
+    if (!roomId || !user) return;
+    const safeUrl = normalizeSkribblUrl(url) || DEFAULT_SKRIBBL_URL;
+    sendMessage(
+      roomId,
+      `🎨 ${user.username} ${actionLabel}! Play Draw & Guess: ${safeUrl}`,
+      Math.random().toString(36).substring(2, 15)
+    );
+  };
+
+  const launchSkribbl = (rawArg?: string, postToChat = true) => {
+    const normalized = rawArg ? normalizeSkribblUrl(rawArg) : DEFAULT_SKRIBBL_URL;
+    if (rawArg && !normalized) {
+      addToast('Please pass a valid https://skribbl.io/ link (e.g., /skribbl https://skribbl.io/?code)', 'error');
+      return;
+    }
+    const targetUrl = normalized || DEFAULT_SKRIBBL_URL;
+    setSkribblUrl(targetUrl);
+    setActiveView('skribbl');
+    if (postToChat) {
+      shareSkribblInvite(targetUrl);
+    }
+  };
+
+  const executeCommand = (cmd: string, args?: string) => {
     switch (cmd) {
       case '/poll':
         setIsPollModalOpen(true);
         setInputText('');
         break;
-      case '/roll':
-        if (roomId && user) {
-          const roll = Math.floor(Math.random() * 100) + 1;
-          sendMessage(roomId, `🎲 ${user.username} rolled a ${roll}!`, Math.random().toString(36).substring(2, 15));
-        }
+      case '/skribbl':
+        launchSkribbl(args, true);
         setInputText('');
         break;
       case '/shrug':
         setInputText(prev => prev.replace(/^\/shrug/i, '').trim() + ' ¯\\_(ツ)_/¯');
         break;
       case '/help':
-        addToast('Commands: /poll, /roll, /shrug, /tictactoe, /addemoji, /help', 'info');
+        addToast('Commands: /poll, /skribbl, /shrug, /tictactoe, /addemoji, /help', 'info');
         setInputText('');
         break;
       case '/tictactoe':
@@ -271,9 +295,9 @@ const RoomChatPage: React.FC = () => {
   const [selectedThreadMsg, setSelectedThreadMsg] = useState<any | null>(null); // For composing a reply
   const [activeThreadMsg, setActiveThreadMsg] = useState<any | null>(null); // For viewing a thread
   const [showRoomDetails, setShowRoomDetails] = useState(false);
-  const [showUpgradePro, setShowUpgradePro] = useState(false);
   
-  const [activeView, setActiveView] = useState<'chat' | 'whiteboard'>('chat');
+  const [activeView, setActiveView] = useState<'chat' | 'whiteboard' | 'skribbl'>('chat');
+  const [skribblUrl, setSkribblUrl] = useState<string>(DEFAULT_SKRIBBL_URL);
   const [isVanishMode, setIsVanishMode] = useState(false);
   
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -583,6 +607,12 @@ const RoomChatPage: React.FC = () => {
       e.preventDefault();
     }
     if ((!inputText.trim() && !selectedFile) || !roomId) return;
+
+    if (inputText.trim().toLowerCase() === '/skribbl' || inputText.trim().toLowerCase().startsWith('/skribbl ')) {
+      const arg = inputText.trim().slice('/skribbl'.length).trim();
+      executeCommand('/skribbl', arg || undefined);
+      return;
+    }
 
     if (inputText.trim().startsWith('/addemoji')) {
       const parts = inputText.trim().split(' ');
@@ -945,7 +975,7 @@ const RoomChatPage: React.FC = () => {
           </div>
           <div>
             <div className="flex flex-col">
-              <div className="text-sm font-medium flex items-center gap-1.5 flex-wrap">
+              <div className="text-[15px] font-medium flex items-center gap-1.5 flex-wrap">
                 <span className="text-white">{m.username}</span>
                 {m.id === room?.ownerId && (
                   <span className="text-[9px] bg-purple-900/60 text-purple-200 border border-purple-700/50 px-1.5 py-0.5 rounded font-semibold uppercase tracking-wider">Owner</span>
@@ -1004,7 +1034,7 @@ const RoomChatPage: React.FC = () => {
               )}
             </div>
             
-            <div className="text-xs text-text-muted truncate w-40 mt-0.5">
+            <div className="text-[13px] text-gray-300/80 truncate w-40 mt-0.5">
               {presenceUsers[m.id]?.isListening ? (
                 <div className="flex items-center gap-1 text-[#1DB954]" title={`Listening to ${presenceUsers[m.id].spotifyTrackName} by ${presenceUsers[m.id].spotifyArtist}`}>
                   <i className="fa-brands fa-spotify"></i>
@@ -1054,28 +1084,28 @@ const RoomChatPage: React.FC = () => {
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6 scrollbar-hide">
-          <ul className="space-y-1">
+          <ul className="space-y-1.5">
             <li>
-              <button onClick={() => navigate('/dashboard')} className="w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-colors text-left group">
-                <img src="/home_logo.png" alt="Home" className="w-5 h-5 object-contain scale-[1.35] opacity-70 group-hover:opacity-100 transition-all" />
+              <button onClick={() => navigate('/dashboard')} className="w-full flex items-center gap-3 px-3 py-2 text-base font-medium rounded-lg text-gray-300 hover:text-white hover:bg-white/5 transition-colors text-left group">
+                <img src="/home_logo.png" alt="Home" className="w-5 h-5 object-contain scale-[1.35] opacity-80 group-hover:opacity-100 transition-all" />
                 Home
               </button>
             </li>
             <li>
-              <button onClick={() => navigate('/rooms')} className="w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-colors text-left group">
-                <img src="/chat.png" alt="Rooms" className="w-5 h-5 object-contain opacity-70 group-hover:opacity-100 transition-opacity" />
+              <button onClick={() => navigate('/rooms')} className="w-full flex items-center gap-3 px-3 py-2 text-base font-medium rounded-lg text-gray-300 hover:text-white hover:bg-white/5 transition-colors text-left group">
+                <img src="/chat.png" alt="Rooms" className="w-5 h-5 object-contain opacity-80 group-hover:opacity-100 transition-opacity" />
                 Rooms Feed
               </button>
             </li>
             <li>
-              <button onClick={() => navigate('/profile')} className="w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-colors text-left group">
-                <img src="/person_logo.png" alt="Profile" className="w-5 h-5 object-contain opacity-70 group-hover:opacity-100 transition-opacity" />
+              <button onClick={() => navigate('/profile')} className="w-full flex items-center gap-3 px-3 py-2 text-base font-medium rounded-lg text-gray-300 hover:text-white hover:bg-white/5 transition-colors text-left group">
+                <img src="/person_logo.png" alt="Profile" className="w-5 h-5 object-contain opacity-80 group-hover:opacity-100 transition-opacity" />
                 My Profile
               </button>
             </li>
             <li>
-              <button onClick={() => navigate('/friends')} className="w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-colors text-left group">
-                <img src="/friends_logo.png" alt="Friends" className="w-5 h-5 object-contain scale-[1.35] opacity-70 group-hover:opacity-100 transition-all" />
+              <button onClick={() => navigate('/friends')} className="w-full flex items-center gap-3 px-3 py-2 text-base font-medium rounded-lg text-gray-300 hover:text-white hover:bg-white/5 transition-colors text-left group">
+                <img src="/friends_logo.png" alt="Friends" className="w-5 h-5 object-contain scale-[1.35] opacity-80 group-hover:opacity-100 transition-all" />
                 Friends
               </button>
             </li>
@@ -1091,7 +1121,7 @@ const RoomChatPage: React.FC = () => {
 
           <div>
             <div className="flex items-center justify-between px-3 mb-2">
-              <h3 className="text-xs font-semibold text-text-muted tracking-wider">ROOMS</h3>
+              <h3 className="text-[13px] font-semibold text-gray-300/90 tracking-wider">ROOMS</h3>
               <button onClick={onOpenCreateModal} className="text-text-muted hover:text-white transition-colors">
                 <svg fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg"><line x1="12" x2="12" y1="5" y2="19"></line><line x1="5" x2="19" y1="12" y2="12"></line></svg>
               </button>
@@ -1107,8 +1137,8 @@ const RoomChatPage: React.FC = () => {
                   <li key={r.id}>
                     <button 
                       onClick={() => navigate(`/rooms/${r.id}`)}
-                      className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg transition-colors text-left ${
-                        isActive ? 'bg-[#4c1d95]/40 text-[#ede9fe] font-medium' : 'text-text-muted hover:bg-white/5'
+                      className={`w-full flex items-center justify-between px-3 py-2 text-[15px] rounded-lg transition-colors text-left ${
+                        isActive ? 'bg-[#4c1d95]/45 text-white font-semibold' : 'text-gray-300 hover:text-white hover:bg-white/5'
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate">
@@ -1141,26 +1171,6 @@ const RoomChatPage: React.FC = () => {
           </div>
         </nav>
 
-        {/* Upgrade Promo */}
-        <div className="p-4">
-          <div className="bg-[#1f2233] rounded-2xl p-4 border border-white/5 glow-effect relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-[#8b5cf6]/10 to-transparent"></div>
-            <div className="relative z-10">
-              <div className="w-8 h-8 rounded-lg bg-[#8b5cf6]/20 text-[#a78bfa] flex items-center justify-center mb-3">
-                <svg fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-              </div>
-              <h4 className="font-medium text-[#a78bfa] text-sm mb-1">Upgrade to Pro</h4>
-              <p className="text-xs text-text-muted mb-4 leading-relaxed">Unlock unlimited history and features.</p>
-              <button 
-                onClick={() => setShowUpgradePro(true)}
-                className="w-full bg-[#8b5cf6] hover:bg-[#7c3aed] text-white text-sm font-medium py-2 px-4 rounded-xl transition-colors cursor-pointer"
-              >
-                Upgrade Now
-              </button>
-            </div>
-          </div>
-        </div>
-
         {/* Persistent Voice Lounge Controls Dock */}
         <VoiceLoungeDock variant="sidebar" />
 
@@ -1177,7 +1187,7 @@ const RoomChatPage: React.FC = () => {
               </div>
             </div>
             <div>
-              <p className="text-sm font-semibold text-white">{user ? user.username : 'User'}</p>
+              <p className="text-base font-semibold text-white">{user ? user.username : 'User'}</p>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <div className="relative flex h-2 w-2">
                   <span className={`absolute inline-flex h-full w-full rounded-full opacity-75 ${
@@ -1193,7 +1203,7 @@ const RoomChatPage: React.FC = () => {
                     'bg-green-500'
                   }`}></span>
                 </div>
-                <p className={`text-xs truncate ${
+                <p className={`text-[13px] truncate ${
                   user && presenceUsers[user.id]?.status === 'OFFLINE' ? 'text-status-offline' :
                   user && presenceUsers[user.id]?.status === 'AWAY' ? 'text-status-away' :
                   user && presenceUsers[user.id]?.status === 'DO_NOT_DISTURB' ? 'text-red-400' :
@@ -1362,6 +1372,13 @@ const RoomChatPage: React.FC = () => {
               >
                 <i className="fa-solid fa-palette text-xs"></i>
               </button>
+              <button
+                onClick={() => setActiveView(prev => prev === 'skribbl' ? 'chat' : 'skribbl')}
+                className={`p-1.5 hover:bg-white/5 hover:text-white rounded-lg transition-all hover:scale-115 active:scale-90 cursor-pointer ${activeView === 'skribbl' ? 'text-sky-400' : ''}`}
+                title="Toggle Skribbl (skribbl.io)"
+              >
+                <i className="fa-solid fa-paintbrush text-xs"></i>
+              </button>
               
               {/* WebRTC Video Call Button */}
               {!inCall && (
@@ -1385,13 +1402,13 @@ const RoomChatPage: React.FC = () => {
           </div>
         </header>
  
-        {/* Scrollable wrapper when Whiteboard is active (especially during a video call) */}
-        <div className={activeView === 'whiteboard' ? 'flex-1 min-h-0 overflow-y-auto flex flex-col' : 'flex-1 min-h-0 flex flex-col overflow-hidden'}>
+        {/* Scrollable wrapper when Whiteboard or Skribbl is active (especially during a video call) */}
+        <div className={activeView !== 'chat' ? 'flex-1 min-h-0 overflow-y-auto flex flex-col' : 'flex-1 min-h-0 flex flex-col overflow-hidden'}>
 
         {/* WebRTC Video Grid (Always rendered for voice channels, conditionally for text channels) */}
         {(inCall || room?.isVoiceChannel) && (
-          <div className={room?.isVoiceChannel && activeView !== 'whiteboard' ? "flex-1 w-full h-full p-6 flex flex-col items-center justify-center relative bg-[#0f111a] overflow-y-auto" : "shrink-0"}>
-            {room?.isVoiceChannel && !inCall && activeView !== 'whiteboard' && (
+          <div className={room?.isVoiceChannel && activeView === 'chat' ? "flex-1 w-full h-full p-6 flex flex-col items-center justify-center relative bg-[#0f111a] overflow-y-auto" : "shrink-0"}>
+            {room?.isVoiceChannel && !inCall && activeView === 'chat' && (
               <div className="flex flex-col items-center justify-center h-full text-center space-y-4">
                 <div className="w-20 h-20 bg-brand-500/20 rounded-full flex items-center justify-center text-brand-400 text-3xl shrink-0 aspect-square mb-2 shadow-[0_0_20px_rgba(139,92,246,0.3)]">
                   <i className="fa-solid fa-volume-high"></i>
@@ -1408,7 +1425,7 @@ const RoomChatPage: React.FC = () => {
             )}
             
             {inCall && (
-              <div className={room?.isVoiceChannel && activeView !== 'whiteboard' ? "w-full max-w-6xl h-full flex flex-col" : "w-full"}>
+              <div className={room?.isVoiceChannel && activeView === 'chat' ? "w-full max-w-6xl h-full flex flex-col" : "w-full"}>
                 <VideoGrid
                   localStream={localStream}
                   remoteStreams={remoteStreams}
@@ -1421,7 +1438,7 @@ const RoomChatPage: React.FC = () => {
                   leaveCall={leaveCall}
                   presenceUsers={presenceUsers}
                   currentUsername={user?.username || 'You'}
-                  compact={activeView === 'whiteboard'}
+                  compact={activeView !== 'chat'}
                 />
               </div>
             )}
@@ -1710,8 +1727,51 @@ const RoomChatPage: React.FC = () => {
                       </div>
                     )}
 
+                    {/* Interactive Skribbl Invite Card */}
+                    {!msg.deleted && !msg.content?.startsWith('E2EE:') && (() => {
+                      const skribblLink = extractSkribblUrl(msg.content);
+                      if (!skribblLink) return null;
+                      return (
+                        <div className="mt-2 max-w-md rounded-2xl border border-sky-400/25 bg-[#1f2233] p-4 shadow-xl text-left">
+                          <div className="flex items-center justify-between gap-3 mb-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400 shrink-0">
+                                <i className="fa-solid fa-paintbrush"></i>
+                              </div>
+                              <div>
+                                <div className="text-sm font-bold text-white">Skribbl.io • Draw &amp; Guess</div>
+                                <div className="text-[11px] text-gray-400 truncate max-w-[230px]">{skribblLink}</div>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSkribblUrl(skribblLink);
+                                setActiveView('skribbl');
+                              }}
+                              className="flex-1 px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#0f111a] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <i className="fa-solid fa-play"></i>
+                              <span>Play in SyncStream</span>
+                            </button>
+                            <a
+                              href={skribblLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-200 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+                            >
+                              <span>Open</span>
+                              <i className="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     {/* Link Previews */}
-                    {msg.linkPreviews && msg.linkPreviews.length > 0 && !msg.deleted && (
+                    {msg.linkPreviews && msg.linkPreviews.length > 0 && !msg.deleted && !extractSkribblUrl(msg.content) && (
                       <div className="flex flex-col gap-2 mt-2">
                         {msg.linkPreviews.map((preview: any, idx: number) => (
                           <LinkPreviewCard key={idx} preview={preview} />
@@ -2204,11 +2264,11 @@ const RoomChatPage: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => { setShowPlusMenu(false); executeCommand('/roll'); }}
+                        onClick={() => { setShowPlusMenu(false); executeCommand('/skribbl'); }}
                         className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5 text-sm text-gray-200 transition-colors cursor-pointer"
                       >
-                        <i className="fa-solid fa-dice text-sky-400 w-4 text-center"></i>
-                        <span>Roll Dice (1-100)</span>
+                        <i className="fa-solid fa-paintbrush text-sky-400 w-4 text-center"></i>
+                        <span>Play Skribbl (skribbl.io)</span>
                       </button>
                       <button
                         type="button"
@@ -2462,6 +2522,14 @@ const RoomChatPage: React.FC = () => {
                 >
                   <i className="fa-solid fa-gamepad text-[16px]"></i>
                 </button>
+                <button
+                  onClick={() => executeCommand('/skribbl')}
+                  type="button"
+                  className="p-2 hover:bg-white/5 rounded-lg transition-colors text-text-muted hover:text-sky-400 cursor-pointer"
+                  title="Play Skribbl (skribbl.io)"
+                >
+                  <i className="fa-solid fa-paintbrush text-[16px]"></i>
+                </button>
                 <button 
                   onClick={() => setIsPollModalOpen(true)}
                   type="button" 
@@ -2510,6 +2578,22 @@ const RoomChatPage: React.FC = () => {
           <div className="w-full p-4 flex-1 min-h-[620px] shrink-0">
             <Suspense fallback={<div className="text-xs text-text-muted p-6">Loading whiteboard...</div>}>
               <Whiteboard roomId={roomId || ''} />
+            </Suspense>
+          </div>
+        )}
+
+        {activeView === 'skribbl' && (
+          <div className="w-full p-4 flex-1 min-h-[640px] shrink-0 flex flex-col">
+            <Suspense fallback={<div className="text-xs text-text-muted p-6">Loading Skribbl.io...</div>}>
+              <SkribblPanel
+                roomUrl={skribblUrl}
+                onChangeRoomUrl={setSkribblUrl}
+                onShareInvite={(url) => {
+                  shareSkribblInvite(url, 'shared a Skribbl.io room');
+                  addToast('Skribbl invite posted to chat!', 'success');
+                }}
+                onClose={() => setActiveView('chat')}
+              />
             </Suspense>
           </div>
         )}
@@ -2570,7 +2654,7 @@ const RoomChatPage: React.FC = () => {
                 <div>
                   <div 
                     onClick={() => addToast("Online Members: " + onlineMembers.map(m => m.username).join(', '), 'info')}
-                    className="flex items-center gap-2 mb-3 text-xs font-semibold text-text-muted tracking-wide cursor-pointer hover:text-white transition-colors"
+                    className="flex items-center gap-2 mb-3 text-[13px] font-semibold text-gray-300/90 tracking-wide cursor-pointer hover:text-white transition-colors"
                   >
                     Online — <span className="text-status-online">{onlineMembers.length}</span>
                   </div>
@@ -2579,7 +2663,7 @@ const RoomChatPage: React.FC = () => {
                   </ul>
                   <div 
                     onClick={() => addToast("Online Members: " + onlineMembers.map(m => m.username).join(', '), 'info')}
-                    className="mt-3 text-xs text-[#a78bfa] hover:underline cursor-pointer"
+                    className="mt-3 text-[13px] text-[#a78bfa] hover:underline cursor-pointer"
                   >
                     View all online ({onlineMembers.length})
                   </div>
@@ -2588,7 +2672,7 @@ const RoomChatPage: React.FC = () => {
 
               {awayMembers.length > 0 && (
                 <div>
-                  <div className="flex items-center gap-2 mb-3 text-xs font-semibold text-text-muted tracking-wide">
+                  <div className="flex items-center gap-2 mb-3 text-[13px] font-semibold text-gray-300/90 tracking-wide">
                     Away — <span className="text-status-away">{awayMembers.length}</span>
                   </div>
                   <ul className="space-y-3">
@@ -2599,7 +2683,7 @@ const RoomChatPage: React.FC = () => {
 
               {dndMembers.length > 0 && (
                 <div>
-                  <div className="flex items-center gap-2 mb-3 text-xs font-semibold text-text-muted tracking-wide">
+                  <div className="flex items-center gap-2 mb-3 text-[13px] font-semibold text-gray-300/90 tracking-wide">
                     Do Not Disturb — <span className="text-red-400">{dndMembers.length}</span>
                   </div>
                   <ul className="space-y-3">
@@ -2610,7 +2694,7 @@ const RoomChatPage: React.FC = () => {
 
               {offlineMembers.length > 0 && (
                 <div>
-                  <div className="flex items-center gap-2 mb-3 text-xs font-semibold text-text-muted tracking-wide">
+                  <div className="flex items-center gap-2 mb-3 text-[13px] font-semibold text-gray-300/90 tracking-wide">
                     Offline — <span className="text-status-offline">{offlineMembers.length}</span>
                   </div>
                   <ul className="space-y-3">
@@ -2618,7 +2702,7 @@ const RoomChatPage: React.FC = () => {
                   </ul>
                   <div 
                     onClick={() => addToast("Offline Members: " + offlineMembers.map(m => m.username).join(', '), 'info')}
-                    className="mt-3 text-xs text-text-muted hover:text-white hover:underline cursor-pointer"
+                    className="mt-3 text-[13px] text-gray-300/80 hover:text-white hover:underline cursor-pointer"
                   >
                     View all offline ({offlineMembers.length})
                   </div>
@@ -2718,15 +2802,6 @@ const RoomChatPage: React.FC = () => {
             onClose={() => setShowRoomDetails(false)}
             room={room || { id: 'unknown', name: 'Unknown Room' }}
             memberCount={memberList.length}
-          />
-        </Suspense>
-      )}
-
-      {showUpgradePro && (
-        <Suspense fallback={null}>
-          <UpgradeProModal
-            isOpen={showUpgradePro}
-            onClose={() => setShowUpgradePro(false)}
           />
         </Suspense>
       )}

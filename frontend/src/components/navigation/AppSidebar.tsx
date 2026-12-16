@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
-  Home, MessageSquare, AtSign, Bookmark, Plus, Sparkles, LogOut, ChevronLeft, Settings, Volume2, Check, Hash
+  Home, MessageSquare, AtSign, Bookmark, Plus, LogOut, ChevronLeft, Settings, Volume2, Check, Hash
 } from 'lucide-react';
 import api from '../../services/api';
 import { useWebRTC } from '../../context/WebRTCContext';
@@ -302,27 +302,6 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
           </div>
         </div>
 
-        {/* Upgrade Card Overlay */}
-        {!isCollapsed && (
-          <div className="bg-[#151923] border border-[#27272A] rounded-xl p-4 space-y-3 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-20 h-20 bg-[#7C3AED]/10 rounded-full blur-xl transition-all duration-300 group-hover:scale-125 shrink-0 aspect-square" />
-            <div className="flex items-center space-x-2">
-              <div className="p-1.5 bg-[#7C3AED]/20 text-[#A78BFA] rounded-lg">
-                <Sparkles className="w-3.5 h-3.5" />
-              </div>
-              <span className="text-xs font-bold text-[#F8FAFC]">Upgrade to Pro</span>
-            </div>
-            <p className="text-[11px] text-[#94A3B8] leading-relaxed">
-              Unlock unlimited files sharing, custom channels, and telemetry widgets.
-            </p>
-            <button 
-              onClick={() => navigate('/upgrade')}
-              className="w-full py-2 bg-gradient-to-r from-[#7C3AED] to-[#4F46E5] hover:opacity-90 text-[#F8FAFC] text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all"
-            >
-              Upgrade Now
-            </button>
-          </div>
-        )}
       </div>
 
       {/* User Session Footer Block */}

@@ -43,13 +43,13 @@ export const VoiceLoungeDock: React.FC<VoiceLoungeDockProps> = ({ variant = 'sid
         <div className="flex items-center gap-2 min-w-0">
           <span className={`w-2 h-2 rounded-full shrink-0 ${isSpeaking ? 'bg-emerald-400 animate-ping' : 'bg-emerald-500'}`} />
           <div className="min-w-0 text-left">
-            <p className="text-[11px] font-bold text-emerald-400 leading-tight uppercase tracking-wider">
+            <p className="text-xs font-bold text-emerald-400 leading-tight uppercase tracking-wider">
               Voice Connected
             </p>
-            <p className="text-xs text-gray-200 font-medium truncate flex items-center gap-1">
-              <Volume2 size={12} className="text-emerald-400 shrink-0" />
+            <p className="text-sm text-gray-100 font-medium truncate flex items-center gap-1">
+              <Volume2 size={13} className="text-emerald-400 shrink-0" />
               <span className="truncate">{activeLoungeName || activeLoungeId}</span>
-              <span className="text-[10px] text-text-muted shrink-0">({participantCount})</span>
+              <span className="text-xs text-text-muted shrink-0">({participantCount})</span>
             </p>
           </div>
         </div>
@@ -59,7 +59,7 @@ export const VoiceLoungeDock: React.FC<VoiceLoungeDockProps> = ({ variant = 'sid
           className="p-1.5 rounded-lg bg-red-500/15 hover:bg-red-500 text-red-400 hover:text-white transition-colors cursor-pointer shrink-0"
           title="Disconnect from Voice Lounge"
         >
-          <PhoneOff size={14} />
+          <PhoneOff size={15} />
         </button>
       </div>
 
@@ -68,42 +68,42 @@ export const VoiceLoungeDock: React.FC<VoiceLoungeDockProps> = ({ variant = 'sid
         <button
           type="button"
           onClick={toggleMute}
-          className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
             isMuted
               ? 'bg-red-500/20 text-red-300 border border-red-500/30'
               : 'bg-white/5 hover:bg-white/10 text-gray-200 border border-white/5'
           }`}
           title={isMuted ? 'Unmute Microphone' : 'Mute Microphone'}
         >
-          {isMuted ? <MicOff size={13} /> : <Mic size={13} />}
+          {isMuted ? <MicOff size={14} /> : <Mic size={14} />}
           <span>{isMuted ? 'Muted' : 'Mic'}</span>
         </button>
 
         <button
           type="button"
           onClick={toggleDeafen}
-          className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
             isDeafened
               ? 'bg-red-500/20 text-red-300 border border-red-500/30'
               : 'bg-white/5 hover:bg-white/10 text-gray-200 border border-white/5'
           }`}
           title={isDeafened ? 'Undeafen Audio' : 'Deafen Audio'}
         >
-          {isDeafened ? <VolumeX size={13} /> : <Headphones size={13} />}
+          {isDeafened ? <VolumeX size={14} /> : <Headphones size={14} />}
           <span>{isDeafened ? 'Deaf' : 'Audio'}</span>
         </button>
 
         <button
           type="button"
           onClick={togglePtt}
-          className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
             pttEnabled
               ? 'bg-[#8b5cf6] text-white border border-[#a78bfa]/40'
-              : 'bg-white/5 hover:bg-white/10 text-gray-300 border border-white/5'
+              : 'bg-white/5 hover:bg-white/10 text-gray-200 border border-white/5'
           }`}
           title="Toggle Push-to-Talk (Spacebar)"
         >
-          <Radio size={13} />
+          <Radio size={14} />
           <span>PTT</span>
         </button>
       </div>
@@ -120,7 +120,7 @@ export const VoiceLoungeDock: React.FC<VoiceLoungeDockProps> = ({ variant = 'sid
             setPttPressed(true);
           }}
           onTouchEnd={() => setPttPressed(false)}
-          className={`mt-2 w-full py-1.5 px-3 rounded-lg text-[11px] font-semibold transition-all cursor-pointer select-none border ${
+          className={`mt-2 w-full py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer select-none border ${
             isPttPressed
               ? 'bg-emerald-500 text-white border-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.5)]'
               : 'bg-black/30 hover:bg-white/5 text-gray-300 border-white/10'

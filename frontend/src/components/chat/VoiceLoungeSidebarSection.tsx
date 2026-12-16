@@ -36,7 +36,7 @@ export const VoiceLoungeSidebarSection: React.FC<VoiceLoungeSidebarSectionProps>
   return (
     <div>
       <div className="flex items-center justify-between px-3 mb-2">
-        <h3 className="text-xs font-semibold text-text-muted tracking-wider">VOICE LOUNGES</h3>
+        <h3 className="text-[13px] font-semibold text-gray-300/90 tracking-wider">VOICE LOUNGES</h3>
         <button
           type="button"
           onClick={onOpenCreateModal}
@@ -51,7 +51,7 @@ export const VoiceLoungeSidebarSection: React.FC<VoiceLoungeSidebarSectionProps>
         <button
           type="button"
           onClick={onOpenCreateModal}
-          className="w-full px-3 py-2 text-xs text-text-muted hover:text-white bg-white/[0.02] hover:bg-white/5 border border-dashed border-white/10 rounded-lg text-left transition-colors cursor-pointer"
+          className="w-full px-3 py-2 text-sm text-gray-300 hover:text-white bg-white/[0.02] hover:bg-white/5 border border-dashed border-white/10 rounded-lg text-left transition-colors cursor-pointer"
         >
           + Create a Voice Lounge
         </button>
@@ -65,12 +65,12 @@ export const VoiceLoungeSidebarSection: React.FC<VoiceLoungeSidebarSectionProps>
             return (
               <li key={room.id}>
                 <div
-                  className={`group w-full flex items-center justify-between px-2.5 py-2 text-sm rounded-lg transition-colors ${
+                  className={`group w-full flex items-center justify-between px-2.5 py-2 text-[15px] rounded-lg transition-colors ${
                     isConnectedHere
                       ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
                       : isChatFocused
-                      ? 'bg-[#4c1d95]/30 text-[#ede9fe]'
-                      : 'text-text-muted hover:bg-white/5 hover:text-white'
+                      ? 'bg-[#4c1d95]/30 text-white'
+                      : 'text-gray-300 hover:bg-white/5 hover:text-white'
                   }`}
                 >
                   <button
@@ -80,15 +80,15 @@ export const VoiceLoungeSidebarSection: React.FC<VoiceLoungeSidebarSectionProps>
                     title={isConnectedHere ? 'Click to leave Voice Lounge' : 'One-click join Voice Lounge'}
                   >
                     <Volume2
-                      size={16}
-                      className={`shrink-0 ${isConnectedHere ? 'text-emerald-400' : 'opacity-70'}`}
+                      size={17}
+                      className={`shrink-0 ${isConnectedHere ? 'text-emerald-400' : 'opacity-80'}`}
                     />
                     <span className="truncate font-medium">{room.name}</span>
                   </button>
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     {participants.length > 0 && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/10 text-gray-200">
+                      <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-white/10 text-gray-100">
                         {participants.length}
                       </span>
                     )}
@@ -101,7 +101,7 @@ export const VoiceLoungeSidebarSection: React.FC<VoiceLoungeSidebarSectionProps>
                       className="p-1 rounded hover:bg-white/10 text-text-muted hover:text-white opacity-70 group-hover:opacity-100 transition-opacity cursor-pointer"
                       title={`Open #${room.name} chat`}
                     >
-                      <Hash size={12} />
+                      <Hash size={13} />
                     </button>
                   </div>
                 </div>
@@ -116,11 +116,11 @@ export const VoiceLoungeSidebarSection: React.FC<VoiceLoungeSidebarSectionProps>
                       return (
                         <li
                           key={p.userId}
-                          className="flex items-center justify-between gap-2 px-2 py-1 rounded-md text-xs text-gray-300 bg-black/15"
+                          className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-sm text-gray-200 bg-black/15"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <div
-                              className={`w-5 h-5 rounded-full flex items-center justify-center text-xs shrink-0 overflow-hidden bg-[#8b5cf6]/20 transition-all ${
+                              className={`w-6 h-6 rounded-full flex items-center justify-center text-sm shrink-0 overflow-hidden bg-[#8b5cf6]/20 transition-all ${
                                 p.speaking && !p.muted && !p.deafened
                                   ? 'ring-2 ring-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
                                   : ''
@@ -138,18 +138,18 @@ export const VoiceLoungeSidebarSection: React.FC<VoiceLoungeSidebarSectionProps>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             {p.pttActive && (
-                              <span className="text-[9px] px-1 py-0.2 rounded bg-[#8b5cf6]/30 text-[#c4b5fd] font-semibold">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#8b5cf6]/30 text-[#ddd6fe] font-semibold">
                                 PTT
                               </span>
                             )}
                             {p.muted && (
                               <span title="Muted">
-                                <MicOff size={11} className="text-red-400" />
+                                <MicOff size={13} className="text-red-400" />
                               </span>
                             )}
                             {p.deafened && (
                               <span title="Deafened">
-                                <VolumeX size={11} className="text-red-400" />
+                                <VolumeX size={13} className="text-red-400" />
                               </span>
                             )}
                           </div>

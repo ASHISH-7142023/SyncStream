@@ -33,7 +33,6 @@ const DashboardPage: React.FC = () => {
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showGlobalSearch, setShowGlobalSearch] = useState(false);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { addToast } = useToast();
 
@@ -158,38 +157,31 @@ const DashboardPage: React.FC = () => {
           >
             ✕
           </button>
-          <button 
-            onClick={() => setShowUpgradeModal(true)}
-            className="hidden md:block text-text-muted hover:text-white transition-colors cursor-pointer"
-            title="Collapse Sidebar (Pro Feature)"
-          >
-            <i className="fa-solid fa-angles-left text-sm"></i>
-          </button>
         </div>
 
         <nav className="flex-1 overflow-y-auto scrollbar-hide py-4 px-3 flex flex-col gap-6">
           <div className="space-y-1">
             <button onClick={() => navigate('/dashboard')} className="w-full flex items-center gap-3 px-3 py-2 bg-gradient-to-r from-accent-purple/20 to-transparent border-l-2 border-accent-purpleLight text-white rounded-r-lg group text-left">
               <img src="/home_logo.png" alt="Home" className="w-5 h-5 object-contain scale-[1.35] transition-all" />
-              <span className="font-medium text-sm">Home</span>
+              <span className="font-medium text-base">Home</span>
             </button>
-            <button onClick={() => navigate('/rooms')} className="w-full flex items-center gap-3 px-3 py-2 text-text-muted hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
-              <img src="/chat.png" alt="Rooms" className="w-5 h-5 object-contain opacity-70 group-hover:opacity-100 transition-opacity" />
-              <span className="font-medium text-sm">Rooms Feed</span>
+            <button onClick={() => navigate('/rooms')} className="w-full flex items-center gap-3 px-3 py-2 text-gray-300 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
+              <img src="/chat.png" alt="Rooms" className="w-5 h-5 object-contain opacity-80 group-hover:opacity-100 transition-opacity" />
+              <span className="font-medium text-base">Rooms Feed</span>
             </button>
-            <button onClick={() => navigate('/profile')} className="w-full flex items-center gap-3 px-3 py-2 text-text-muted hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
-              <img src="/person_logo.png" alt="Profile" className="w-5 h-5 object-contain opacity-70 group-hover:opacity-100 transition-opacity" />
-              <span className="font-medium text-sm">My Profile</span>
+            <button onClick={() => navigate('/profile')} className="w-full flex items-center gap-3 px-3 py-2 text-gray-300 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
+              <img src="/person_logo.png" alt="Profile" className="w-5 h-5 object-contain opacity-80 group-hover:opacity-100 transition-opacity" />
+              <span className="font-medium text-base">My Profile</span>
             </button>
-            <button onClick={() => navigate('/friends')} className="w-full flex items-center gap-3 px-3 py-2 text-text-muted hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
-              <img src="/friends_logo.png" alt="Friends" className="w-5 h-5 object-contain scale-[1.35] opacity-70 group-hover:opacity-100 transition-all" />
-              <span className="font-medium text-sm">Friends</span>
+            <button onClick={() => navigate('/friends')} className="w-full flex items-center gap-3 px-3 py-2 text-gray-300 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
+              <img src="/friends_logo.png" alt="Friends" className="w-5 h-5 object-contain scale-[1.35] opacity-80 group-hover:opacity-100 transition-all" />
+              <span className="font-medium text-base">Friends</span>
             </button>
           </div>
 
           <div>
             <div className="flex items-center justify-between px-3 mb-2">
-              <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">Rooms List</h3>
+              <h3 className="text-[13px] font-semibold text-gray-300/90 uppercase tracking-wider">Rooms List</h3>
               <button onClick={onOpenCreateModal} className="text-text-muted hover:text-white transition-colors p-1 rounded-md hover:bg-bg-hover">
                 <i className="fa-solid fa-plus text-xs"></i>
               </button>
@@ -202,11 +194,11 @@ const DashboardPage: React.FC = () => {
                 <button 
                   key={r.id} 
                   onClick={() => navigate(`/rooms/${r.id}`)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 text-text-muted hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
+                  className="w-full flex items-center justify-between px-3 py-2 text-gray-200 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
                 >
                   <div className="flex items-center gap-3 truncate">
-                    <span className="text-accent-purpleLight font-bold w-4 text-center">#</span>
-                    <span className={`text-sm truncate ${unreadCount > 0 ? 'text-white font-semibold' : ''}`}>{r.name}</span>
+                    <span className="text-accent-purpleLight font-bold w-4 text-center text-base">#</span>
+                    <span className={`text-[15px] truncate ${unreadCount > 0 ? 'text-white font-semibold' : ''}`}>{r.name}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {hasMention && <div className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]"></div>}
@@ -227,7 +219,7 @@ const DashboardPage: React.FC = () => {
 
           <div>
             <div className="flex items-center justify-between px-3 mb-2">
-              <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">Direct Messages</h3>
+              <h3 className="text-[13px] font-semibold text-gray-300/90 uppercase tracking-wider">Direct Messages</h3>
             </div>
             <div className="space-y-0.5">
               {filteredDMs.map((r) => {
@@ -236,13 +228,13 @@ const DashboardPage: React.FC = () => {
                 <button 
                   key={r.id} 
                   onClick={() => navigate(`/rooms/${r.id}`)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 text-text-muted hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
+                  className="w-full flex items-center justify-between px-3 py-2 text-gray-200 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
                 >
                   <div className="flex items-center gap-3 truncate">
                     <div className="w-5 h-5 rounded-full bg-accent-purple/20 flex items-center justify-center text-[10px] text-accent-purpleLight shrink-0 font-bold">
                       {r.name.replace('DM-', '').slice(0,2).toUpperCase()}
                     </div>
-                    <span className={`text-sm truncate ${unreadCount > 0 ? 'text-white font-semibold' : ''}`}>Chat</span>
+                    <span className={`text-[15px] truncate ${unreadCount > 0 ? 'text-white font-semibold' : ''}`}>Chat</span>
                   </div>
                   {unreadCount > 0 && (
                     <span className="bg-accent-purple text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[1.25rem] text-center">
@@ -258,22 +250,6 @@ const DashboardPage: React.FC = () => {
             </div>
           </div>
         </nav>
-
-        {/* Upgrade Banner */}
-        <div className="p-4 mt-auto shrink-0">
-          <div className="bg-bg-card rounded-xl p-4 border border-gray-800">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-8 h-8 rounded-lg bg-accent-purple/20 flex items-center justify-center text-accent-purpleLight">
-                <i className="fa-solid fa-bolt"></i>
-              </div>
-              <h4 className="font-semibold text-accent-purpleLight text-sm">Upgrade to Pro</h4>
-            </div>
-            <p className="text-xs text-text-muted mb-4 leading-relaxed">Get more storage, file sharing and advanced features.</p>
-            <button onClick={() => setShowUpgradeModal(true)} className="w-full py-2 bg-gradient-to-r from-accent-purple to-accent-purpleLight hover:from-accent-purpleLight hover:to-accent-purple text-white rounded-lg text-sm font-semibold transition-all shadow-md shadow-accent-purple/20">
-              Upgrade Now
-            </button>
-          </div>
-        </div>
 
         {/* Profile Info block */}
         <div className="p-4 border-t border-obsidian-700 mt-auto flex items-center justify-between cursor-pointer hover:bg-obsidian-700 transition-colors" onClick={() => navigate('/profile')}>
@@ -593,59 +569,6 @@ const DashboardPage: React.FC = () => {
         </div>
 
       </main>
-
-      {/* Upgrade Modal */}
-      {showUpgradeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md animate-fade-in">
-          <div className="bg-bg-card border border-gray-800 rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl relative animate-scale-in text-left">
-            <button 
-              onClick={() => setShowUpgradeModal(false)}
-              className="absolute top-4 right-4 text-text-muted hover:text-white text-sm cursor-pointer"
-            >
-              ✕
-            </button>
-            <div className="w-12 h-12 rounded-xl bg-accent-purple/20 flex items-center justify-center text-accent-purpleLight text-xl mb-4">
-              <i className="fa-solid fa-gem animate-bounce text-yellow-400"></i>
-            </div>
-            <h3 className="text-xl font-bold text-white mb-2">Upgrade to SyncStream Pro</h3>
-            <p className="text-sm text-text-muted mb-6 leading-relaxed">
-              Unlock unlimited rooms, high-fidelity file sharing (up to 100MB), custom themes, and full message history search.
-            </p>
-            <div className="bg-bg-sidebar border border-gray-800 rounded-xl p-4 mb-6">
-              <div className="flex justify-between items-baseline mb-2">
-                <span className="text-sm text-white font-medium">Pro Plan</span>
-                <div className="text-right">
-                  <span className="text-2xl font-bold text-white">$9</span>
-                  <span className="text-xs text-text-muted">/month</span>
-                </div>
-              </div>
-              <ul className="text-xs text-text-muted space-y-2">
-                <li>✓ Unlimited Rooms & Channels</li>
-                <li>✓ 100MB File Attachments</li>
-                <li>✓ Priority WebSocket routing</li>
-                <li>✓ Custom styling themes</li>
-              </ul>
-            </div>
-            <div className="flex gap-3">
-              <button 
-                onClick={() => {
-                  addToast('Thank you for trying SyncStream! This is a demo checkout flow.', 'success');
-                  setShowUpgradeModal(false);
-                }}
-                className="flex-1 py-2.5 bg-gradient-to-r from-accent-purple to-accent-purpleLight hover:from-accent-purpleLight hover:to-accent-purple text-white font-semibold rounded-lg text-sm shadow-lg shadow-accent-purple/35 transition-all text-center cursor-pointer"
-              >
-                Proceed to Checkout
-              </button>
-              <button 
-                onClick={() => setShowUpgradeModal(false)}
-                className="px-4 py-2.5 bg-bg-sidebar border border-gray-800 text-text-muted hover:text-white rounded-lg text-sm transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <GlobalSearchModal 
         isOpen={showGlobalSearch} 

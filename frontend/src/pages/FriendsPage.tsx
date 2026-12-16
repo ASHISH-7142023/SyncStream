@@ -165,28 +165,28 @@ const FriendsPage: React.FC = () => {
         </div>
 
         <nav className="flex-1 overflow-y-auto scrollbar-hide py-4 px-3 flex flex-col gap-6">
-          <div className="space-y-1">
-            <button onClick={() => navigate('/dashboard')} className="w-full flex items-center gap-3 px-3 py-2 text-text-muted hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
-              <img src="/home_logo.png" alt="Home" className="w-5 h-5 object-contain scale-[1.35] opacity-70 group-hover:opacity-100 transition-all" />
-              <span className="font-medium text-sm">Home</span>
+          <div className="space-y-1.5">
+            <button onClick={() => navigate('/dashboard')} className="w-full flex items-center gap-3 px-3 py-2 text-gray-300 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
+              <img src="/home_logo.png" alt="Home" className="w-5 h-5 object-contain scale-[1.35] opacity-80 group-hover:opacity-100 transition-all" />
+              <span className="font-medium text-base">Home</span>
             </button>
-            <button onClick={() => navigate('/rooms')} className="w-full flex items-center gap-3 px-3 py-2 text-text-muted hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
-              <img src="/chat.png" alt="Rooms" className="w-5 h-5 object-contain opacity-70 group-hover:opacity-100 transition-opacity" />
-              <span className="font-medium text-sm">Rooms Feed</span>
+            <button onClick={() => navigate('/rooms')} className="w-full flex items-center gap-3 px-3 py-2 text-gray-300 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
+              <img src="/chat.png" alt="Rooms" className="w-5 h-5 object-contain opacity-80 group-hover:opacity-100 transition-opacity" />
+              <span className="font-medium text-base">Rooms Feed</span>
             </button>
-            <button onClick={() => navigate('/profile')} className="w-full flex items-center gap-3 px-3 py-2 text-text-muted hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
-              <img src="/person_logo.png" alt="Profile" className="w-5 h-5 object-contain opacity-70 group-hover:opacity-100 transition-opacity" />
-              <span className="font-medium text-sm">My Profile</span>
+            <button onClick={() => navigate('/profile')} className="w-full flex items-center gap-3 px-3 py-2 text-gray-300 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left">
+              <img src="/person_logo.png" alt="Profile" className="w-5 h-5 object-contain opacity-80 group-hover:opacity-100 transition-opacity" />
+              <span className="font-medium text-base">My Profile</span>
             </button>
             <button onClick={() => navigate('/friends')} className="w-full flex items-center gap-3 px-3 py-2 bg-gradient-to-r from-accent-purple/20 to-transparent border-l-2 border-accent-purpleLight text-white rounded-r-lg group text-left">
               <img src="/friends_logo.png" alt="Friends" className="w-5 h-5 object-contain scale-[1.35] transition-all" />
-              <span className="font-medium text-sm">Friends</span>
+              <span className="font-medium text-base">Friends</span>
             </button>
           </div>
 
           <div>
             <div className="flex items-center justify-between px-3 mb-2">
-              <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">Rooms List</h3>
+              <h3 className="text-[13px] font-semibold text-gray-300/90 uppercase tracking-wider">Rooms List</h3>
               <button onClick={onOpenCreateModal} className="text-text-muted hover:text-white transition-colors p-1 rounded-md hover:bg-bg-hover">
                 <i className="fa-solid fa-plus text-xs"></i>
               </button>
@@ -196,7 +196,7 @@ const FriendsPage: React.FC = () => {
                 <button 
                   key={r.id} 
                   onClick={() => navigate(`/rooms/${r.id}`)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 text-text-muted hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
+                  className="w-full flex items-center justify-between px-3 py-2 text-gray-200 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
                 >
                   <div className="flex items-center gap-3 truncate">
                     {r.isDirectMessage ? (
@@ -208,9 +208,9 @@ const FriendsPage: React.FC = () => {
                         </div>
                       )
                     ) : (
-                      <span className="text-accent-purpleLight font-bold w-4 text-center">#</span>
+                      <span className="text-accent-purpleLight font-bold w-4 text-center text-base">#</span>
                     )}
-                    <span className="text-sm truncate">{r.isDirectMessage ? (r.otherUsername || 'DM Chat') : r.name}</span>
+                    <span className="text-[15px] truncate">{r.isDirectMessage ? (r.otherUsername || 'DM Chat') : r.name}</span>
                   </div>
                   {!r.isDirectMessage && r.name === 'general' && <div className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0"></div>}
                 </button>
@@ -232,13 +232,13 @@ const FriendsPage: React.FC = () => {
               </div>
             </div>
             <div>
-              <p className="text-sm font-semibold text-white">{user ? user.username : 'User'}</p>
+              <p className="text-base font-semibold text-white">{user ? user.username : 'User'}</p>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <div className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
                 </div>
-                <p className="text-xs text-slate-400">Online</p>
+                <p className="text-[13px] text-slate-400">Online</p>
               </div>
             </div>
           </div>

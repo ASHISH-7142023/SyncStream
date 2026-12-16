@@ -4,7 +4,6 @@ import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import { getAvatarForUser } from '../utils/avatarHelper';
 import { useToast } from '../context/ToastContext';
-import UpgradeProModal from '../components/modals/UpgradeProModal';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useVoiceLounge } from '../context/VoiceLoungeContext';
 
@@ -35,7 +34,6 @@ const RoomsPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('Recently Active');
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
-  const [showUpgradePro, setShowUpgradePro] = useState(false);
   const { addToast } = useToast();
   const { lounges, activeLoungeId, joinLounge, leaveLounge } = useVoiceLounge();
 
@@ -105,28 +103,28 @@ const RoomsPage: React.FC = () => {
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6 scrollbar-hide">
-          <div className="space-y-1">
-            <button onClick={() => navigate('/dashboard')} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-dim hover:text-bright hover:bg-surface-200 transition-colors group text-left">
-              <img src="/home_logo.png" alt="Home" className="w-5 h-5 object-contain scale-[1.35] opacity-70 group-hover:opacity-100 transition-all" />
+          <div className="space-y-1.5">
+            <button onClick={() => navigate('/dashboard')} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-base text-gray-300 hover:text-bright hover:bg-surface-200 transition-colors group text-left">
+              <img src="/home_logo.png" alt="Home" className="w-5 h-5 object-contain scale-[1.35] opacity-80 group-hover:opacity-100 transition-all" />
               <span className="font-medium ml-3">Home</span>
             </button>
-            <button onClick={() => navigate('/rooms')} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-brand bg-[rgba(99,102,241,0.15)] transition-colors text-left">
+            <button onClick={() => navigate('/rooms')} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-base text-brand bg-[rgba(99,102,241,0.15)] transition-colors text-left">
               <img src="/chat.png" alt="Rooms" className="w-5 h-5 object-contain" />
               <span className="font-medium ml-3">Rooms Feed</span>
             </button>
-            <button onClick={() => navigate('/profile')} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-dim hover:text-bright hover:bg-surface-200 transition-colors group text-left">
-              <img src="/person_logo.png" alt="Profile" className="w-5 h-5 object-contain opacity-70 group-hover:opacity-100 transition-opacity" />
+            <button onClick={() => navigate('/profile')} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-base text-gray-300 hover:text-bright hover:bg-surface-200 transition-colors group text-left">
+              <img src="/person_logo.png" alt="Profile" className="w-5 h-5 object-contain opacity-80 group-hover:opacity-100 transition-opacity" />
               <span className="font-medium ml-3">My Profile</span>
             </button>
-            <button onClick={() => navigate('/friends')} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-dim hover:text-bright hover:bg-surface-200 transition-colors group text-left">
-              <img src="/friends_logo.png" alt="Friends" className="w-5 h-5 object-contain scale-[1.35] opacity-70 group-hover:opacity-100 transition-all" />
+            <button onClick={() => navigate('/friends')} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-base text-gray-300 hover:text-bright hover:bg-surface-200 transition-colors group text-left">
+              <img src="/friends_logo.png" alt="Friends" className="w-5 h-5 object-contain scale-[1.35] opacity-80 group-hover:opacity-100 transition-all" />
               <span className="font-medium ml-3">Friends</span>
             </button>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between px-3">
-              <h3 className="text-xs font-semibold text-dim uppercase tracking-wider">Rooms List</h3>
+              <h3 className="text-[13px] font-semibold text-gray-300/90 uppercase tracking-wider">Rooms List</h3>
               <button onClick={onOpenCreateModal} className="text-dim hover:text-bright hover:bg-surface-200 p-1 rounded-md transition-colors">
                 <svg fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
               </button>
@@ -136,10 +134,10 @@ const RoomsPage: React.FC = () => {
                 <button 
                   key={r.id} 
                   onClick={() => navigate(`/rooms/${r.id}`)}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-dim hover:text-bright hover:bg-surface-200 transition-colors text-left"
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[15px] text-gray-200 hover:text-bright hover:bg-surface-200 transition-colors text-left"
                 >
                   {r.isVoiceChannel ? (
-                    <i className="fa-solid fa-volume-high text-surface-400"></i>
+                    <i className="fa-solid fa-volume-high text-emerald-400"></i>
                   ) : (
                     <span className="text-xl leading-none text-surface-400 font-light">#</span>
                   )}
@@ -151,14 +149,14 @@ const RoomsPage: React.FC = () => {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between px-3">
-              <h3 className="text-xs font-semibold text-dim uppercase tracking-wider">Direct Messages</h3>
+              <h3 className="text-[13px] font-semibold text-gray-300/90 uppercase tracking-wider">Direct Messages</h3>
             </div>
             <div className="space-y-0.5">
               {filteredDMs.map((r) => (
                 <button 
                   key={r.id} 
                   onClick={() => navigate(`/rooms/${r.id}`)}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-dim hover:text-bright hover:bg-surface-200 transition-colors text-left"
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[15px] text-gray-200 hover:text-bright hover:bg-surface-200 transition-colors text-left"
                 >
                   <div className="w-5 h-5 rounded-full bg-brand/20 flex items-center justify-center text-[10px] text-brand shrink-0 font-bold">
                     {r.name.replace('DM-', '').slice(0,2).toUpperCase()}
@@ -169,30 +167,6 @@ const RoomsPage: React.FC = () => {
             </div>
           </div>
         </nav>
-
-        {/* Upgrade Promo */}
-        <div className="p-4 shrink-0">
-          <div className="bg-[#18191c] border border-[#28292d] rounded-2xl p-4 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-              <svg className="text-brand" fill="none" height="48" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="48" xmlns="http://www.w3.org/2000/svg"><path d="m13 2-2 2.5h3L12 22l2-2.5h-3L13 2z"></path></svg>
-            </div>
-            <div className="flex items-start gap-3 mb-3 relative z-10">
-              <div className="w-8 h-8 rounded-lg bg-[#6366f1]/10 flex items-center justify-center text-brand shrink-0">
-                <svg fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg"><path d="m13 2-2 2.5h3L12 22l2-2.5h-3L13 2z"></path></svg>
-              </div>
-              <div>
-                <h4 className="font-semibold text-brand text-sm mb-1">Upgrade to Pro</h4>
-                <p className="text-xs text-dim leading-relaxed">Unlock unlimited storage and features.</p>
-              </div>
-            </div>
-            <button 
-              onClick={() => setShowUpgradePro(true)}
-              className="w-full bg-[#6366f1] hover:bg-[#4f46e5] text-white font-medium py-2 px-4 rounded-xl transition-colors shadow-sm relative z-10 text-sm cursor-pointer"
-            >
-              Upgrade Now
-            </button>
-          </div>
-        </div>
 
         {/* Profile Info block */}
         <div className="p-4 border-t border-obsidian-700 mt-auto flex items-center justify-between cursor-pointer hover:bg-obsidian-700 transition-colors" onClick={() => navigate('/profile')}>
@@ -207,13 +181,13 @@ const RoomsPage: React.FC = () => {
               </div>
             </div>
             <div>
-              <p className="text-sm font-semibold text-white">{user ? user.username : 'User'}</p>
+              <p className="text-base font-semibold text-white">{user ? user.username : 'User'}</p>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <div className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
                 </div>
-                <p className="text-xs text-slate-400">Online</p>
+                <p className="text-[13px] text-slate-400">Online</p>
               </div>
             </div>
           </div>
@@ -517,11 +491,6 @@ const RoomsPage: React.FC = () => {
         </div>
 
       </main>
-
-      <UpgradeProModal 
-        isOpen={showUpgradePro} 
-        onClose={() => setShowUpgradePro(false)} 
-      />
     </div>
   );
 };
