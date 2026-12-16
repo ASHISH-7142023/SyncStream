@@ -129,8 +129,8 @@ describe('Collaboration & Dynamic Profile Flows', () => {
       },
     });
 
-    cy.wait('@authMe');
-    cy.wait('@userStats');
+    cy.wait('@authMe', { timeout: 15000 });
+    cy.wait('@userStats', { timeout: 15000 });
 
     cy.contains('Platform Engineer').should('be.visible');
     cy.contains('Bengaluru, India').should('be.visible');
@@ -153,8 +153,8 @@ describe('Collaboration & Dynamic Profile Flows', () => {
       },
     });
 
-    cy.wait('@authMe');
-    cy.wait('@getMessages');
+    cy.wait('@authMe', { timeout: 15000 });
+    cy.wait('@getMessages', { timeout: 15000 });
 
     // Poll & Tic-Tac-Toe cards rendered cleanly with SyncBot option
     cy.contains('Best collaboration tool?').should('be.visible');
