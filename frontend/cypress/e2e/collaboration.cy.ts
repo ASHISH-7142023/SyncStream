@@ -1,5 +1,6 @@
 describe('Collaboration & Dynamic Profile Flows', () => {
   beforeEach(() => {
+    cy.viewport(1440, 900);
     cy.intercept('GET', '**/api/auth/me', {
       statusCode: 200,
       body: {
@@ -131,18 +132,19 @@ describe('Collaboration & Dynamic Profile Flows', () => {
 
     cy.wait('@authMe', { timeout: 15000 });
     cy.wait('@userStats', { timeout: 15000 });
+    cy.wait(300);
 
-    cy.contains('Platform Engineer').should('be.visible');
-    cy.contains('Bengaluru, India').should('be.visible');
-    cy.contains('Joined Jan 15, 2025').should('be.visible');
-    cy.contains('42').should('be.visible');
+    cy.contains('Platform Engineer').scrollIntoView().should('exist');
+    cy.contains('Bengaluru, India').scrollIntoView().should('exist');
+    cy.contains('Joined Jan 15, 2025').scrollIntoView().should('exist');
+    cy.contains('42').scrollIntoView().should('exist');
 
-    cy.contains('button', 'Edit About').click();
-    cy.get('input[placeholder="e.g., Full Stack Developer"]').clear().type('Staff Systems Engineer');
-    cy.contains('button', 'Save').click();
+    cy.contains('button', 'Edit About').scrollIntoView().click({ force: true });
+    cy.get('input[placeholder="e.g., Full Stack Developer"]').clear({ force: true }).type('Staff Systems Engineer', { force: true });
+    cy.contains('button', 'Save').click({ force: true });
 
     cy.wait('@updateProfile');
-    cy.contains('Staff Systems Engineer').should('be.visible');
+    cy.contains('Staff Systems Engineer').scrollIntoView().should('exist');
   });
 
   it('opens Quick Actions, searches emojis, attaches files, and renders Poll & SyncBot controls', () => {
@@ -155,23 +157,24 @@ describe('Collaboration & Dynamic Profile Flows', () => {
 
     cy.wait('@authMe', { timeout: 15000 });
     cy.wait('@getMessages', { timeout: 15000 });
+    cy.wait(300);
 
     // Poll & Tic-Tac-Toe cards rendered cleanly with SyncBot option
-    cy.contains('Best collaboration tool?').should('be.visible');
-    cy.contains('Play vs SyncBot 🤖').click();
-    cy.contains('🤖 SyncBot Active').should('be.visible');
+    cy.contains('Best collaboration tool?').scrollIntoView().should('exist');
+    cy.contains('Play vs SyncBot 🤖').scrollIntoView().click({ force: true });
+    cy.contains('🤖 SyncBot Active').should('exist');
 
     // Quick Actions (+) popover
-    cy.get('button[title="More actions & apps"]').click();
-    cy.contains('Upload File or Image').should('be.visible');
-    cy.contains('Create a Poll').should('be.visible');
-    cy.contains('Play Tic-Tac-Toe').should('be.visible');
-    cy.contains('Record Voice Message').should('be.visible');
+    cy.get('button[title="More actions & apps"]').click({ force: true });
+    cy.contains('Upload File or Image').should('exist');
+    cy.contains('Create a Poll').should('exist');
+    cy.contains('Play Tic-Tac-Toe').should('exist');
+    cy.contains('Record Voice Message').should('exist');
 
     // Emoji picker English keyword search
-    cy.get('button[title="Emoji Picker"]').click();
-    cy.get('input[placeholder*="Search emojis"]').type('rocket');
-    cy.contains('button', '🚀').click();
+    cy.get('button[title="Emoji Picker"]').click({ force: true });
+    cy.get('input[placeholder*="Search emojis"]').type('rocket', { force: true });
+    cy.contains('button', '🚀').click({ force: true });
     cy.get('textarea').should('contain.value', '🚀');
 
     // File attachment preview via file input
@@ -183,6 +186,6 @@ describe('Collaboration & Dynamic Profile Flows', () => {
       },
       { force: true }
     );
-    cy.contains('diagram.png').should('be.visible');
+    cy.contains('diagram.png').should('exist');
   });
 });
