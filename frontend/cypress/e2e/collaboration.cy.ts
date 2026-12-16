@@ -1,0 +1,188 @@
+describe('Collaboration & Dynamic Profile Flows', () => {
+  beforeEach(() => {
+    cy.intercept('GET', '**/api/auth/me', {
+      statusCode: 200,
+      body: {
+        id: 'user-1',
+        username: 'ashish',
+        displayName: 'Ashish Singh',
+        email: 'ashish@syncstream.dev',
+        createdAt: '2025-01-15T10:00:00Z',
+        title: 'Platform Engineer',
+        location: 'Bengaluru, India',
+        bio: 'Realtime systems enthusiast',
+        avatar: '🐼',
+        themeColor: 'purple',
+        notificationsEnabled: false,
+      },
+    }).as('authMe');
+
+    cy.intercept('GET', '**/api/users/me/stats', {
+      statusCode: 200,
+      body: {
+        roomsCount: 2,
+        messagesCount: 42,
+        threadsCount: 5,
+        mentionsCount: 3,
+        reactionsCount: 9,
+        bookmarksCount: 1,
+      },
+    }).as('userStats');
+
+    cy.intercept('PUT', '**/api/users/profile', (req) => {
+      req.reply({
+        statusCode: 200,
+        body: {
+          id: 'user-1',
+          username: 'ashish',
+          displayName: 'Ashish Singh',
+          avatar: '🐼',
+          createdAt: '2025-01-15T10:00:00Z',
+          bio: req.body.bio ?? 'Realtime systems enthusiast',
+          title: req.body.title ?? 'Platform Engineer',
+          location: req.body.location ?? 'Bengaluru, India',
+        },
+      });
+    }).as('updateProfile');
+
+    cy.intercept('GET', '**/api/rooms*', {
+      statusCode: 200,
+      body: [
+        {
+          id: 'room-1',
+          name: 'General',
+          description: 'Team hub',
+          ownerId: 'user-1',
+          members: ['user-1'],
+        },
+      ],
+    }).as('getRooms');
+
+    cy.intercept('GET', '**/api/rooms/room-1', {
+      statusCode: 200,
+      body: {
+        id: 'room-1',
+        name: 'General',
+        description: 'Team hub',
+        ownerId: 'user-1',
+        members: ['user-1'],
+      },
+    }).as('getRoomDetail');
+
+    cy.intercept('GET', '**/api/rooms/room-1/messages*', {
+      statusCode: 200,
+      body: {
+        content: [
+          {
+            id: 'msg-poll-1',
+            sequenceNumber: 1,
+            roomId: 'room-1',
+            senderId: 'user-1',
+            senderName: 'ashish',
+            content: 'Best collaboration tool?',
+            messageType: 'POLL',
+            createdAt: new Date().toISOString(),
+            pollData: {
+              question: 'Best collaboration tool?',
+              options: ['Whiteboard', 'Tic-Tac-Toe'],
+              votes: { 0: ['user-1'] },
+              multipleChoice: false,
+            },
+          },
+          {
+            id: 'msg-ttt-1',
+            sequenceNumber: 2,
+            roomId: 'room-1',
+            senderId: 'user-1',
+            senderName: 'ashish',
+            content: 'Tic-Tac-Toe game started',
+            messageType: 'GAME_TICTACTOE',
+            createdAt: new Date().toISOString(),
+            gameData: {
+              gameType: 'TICTACTOE',
+              board: ['X', null, null, null, null, null, null, null, null],
+              player1Id: 'user-1',
+              player1Name: 'ashish',
+              currentTurnId: null,
+              isGameOver: false,
+            },
+          },
+        ],
+        last: true,
+      },
+    }).as('getMessages');
+
+    cy.intercept('GET', '**/api/rooms/room-1/presence', { statusCode: 200, body: {} });
+    cy.intercept('GET', '**/api/rooms/room-1/reads', { statusCode: 200, body: [] });
+    cy.intercept('GET', '**/api/rooms/unread', { statusCode: 200, body: {} });
+    cy.intercept('GET', '**/api/friends*', { statusCode: 200, body: [] });
+    cy.intercept('GET', '**/api/emojis', { statusCode: 200, body: [] });
+    cy.intercept('GET', '**/api/notifications*', { statusCode: 200, body: [] });
+    cy.intercept('GET', '**/api/health', { statusCode: 200, body: { status: 'UP' } });
+  });
+
+  it('renders dynamic user stats and updates profile metadata', () => {
+    cy.visit('/profile', {
+      onBeforeLoad(win) {
+        win.localStorage.setItem('token', 'mock-jwt-token');
+        win.localStorage.setItem('username', 'ashish');
+      },
+    });
+
+    cy.wait('@authMe');
+    cy.wait('@userStats');
+
+    cy.contains('Platform Engineer').should('be.visible');
+    cy.contains('Bengaluru, India').should('be.visible');
+    cy.contains('Joined Jan 15, 2025').should('be.visible');
+    cy.contains('42').should('be.visible');
+
+    cy.contains('button', 'Edit About').click();
+    cy.get('input[placeholder="e.g., Full Stack Developer"]').clear().type('Staff Systems Engineer');
+    cy.contains('button', 'Save').click();
+
+    cy.wait('@updateProfile');
+    cy.contains('Staff Systems Engineer').should('be.visible');
+  });
+
+  it('opens Quick Actions, searches emojis, attaches files, and renders Poll & SyncBot controls', () => {
+    cy.visit('/rooms/room-1', {
+      onBeforeLoad(win) {
+        win.localStorage.setItem('token', 'mock-jwt-token');
+        win.localStorage.setItem('username', 'ashish');
+      },
+    });
+
+    cy.wait('@authMe');
+    cy.wait('@getMessages');
+
+    // Poll & Tic-Tac-Toe cards rendered cleanly with SyncBot option
+    cy.contains('Best collaboration tool?').should('be.visible');
+    cy.contains('Play vs SyncBot 🤖').click();
+    cy.contains('🤖 SyncBot Active').should('be.visible');
+
+    // Quick Actions (+) popover
+    cy.get('button[title="More actions & apps"]').click();
+    cy.contains('Upload File or Image').should('be.visible');
+    cy.contains('Create a Poll').should('be.visible');
+    cy.contains('Play Tic-Tac-Toe').should('be.visible');
+    cy.contains('Record Voice Message').should('be.visible');
+
+    // Emoji picker English keyword search
+    cy.get('button[title="Emoji Picker"]').click();
+    cy.get('input[placeholder*="Search emojis"]').type('rocket');
+    cy.contains('button', '🚀').click();
+    cy.get('textarea').should('contain.value', '🚀');
+
+    // File attachment preview via file input
+    cy.get('input[type="file"]').first().selectFile(
+      {
+        contents: Cypress.Buffer.from('fake image bytes'),
+        fileName: 'diagram.png',
+        mimeType: 'image/png',
+      },
+      { force: true }
+    );
+    cy.contains('diagram.png').should('be.visible');
+  });
+});

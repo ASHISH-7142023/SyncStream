@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
@@ -11,16 +11,23 @@ import SystemStatusBanner from './components/ui/SystemStatusBanner';
 import PublicLayout from './layouts/PublicLayout';
 import AppLayout from './layouts/AppLayout';
 
-// Page components
-import LandingPage from './pages/LandingPage';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import DashboardPage from './pages/DashboardPage';
-import RoomsPage from './pages/RoomsPage';
-import RoomChatPage from './pages/RoomChatPage';
-import ProfilePage from './pages/ProfilePage';
-import FriendsPage from './pages/FriendsPage';
-import AboutPage from './pages/AboutPage';
+// Lazy-loaded Page components for route-level code splitting
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const RoomsPage = lazy(() => import('./pages/RoomsPage'));
+const RoomChatPage = lazy(() => import('./pages/RoomChatPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const FriendsPage = lazy(() => import('./pages/FriendsPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+
+const RouteLoader = () => (
+  <div className="min-h-screen bg-[#09090B] flex flex-col justify-center items-center gap-3">
+    <div className="w-7 h-7 border-4 border-[#7C3AED] border-t-transparent rounded-full animate-spin" />
+    <span className="text-xs text-[#94A3B8]">Loading view...</span>
+  </div>
+);
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -45,7 +52,8 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 function AppContent() {
   return (
     <Router>
-      <Routes>
+      <Suspense fallback={<RouteLoader />}>
+        <Routes>
         {/* Unauthenticated routes inside PublicLayout */}
         <Route element={<PublicLayout />}>
           <Route path="/" element={<LandingPage />} />
@@ -74,7 +82,8 @@ function AppContent() {
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+        </Routes>
+      </Suspense>
     </Router>
   );
 }
