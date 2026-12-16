@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { useParams, useNavigate, useOutletContext } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
@@ -10,22 +10,26 @@ import { useWebRTC } from '../hooks/useWebRTC';
 import { fileService } from '../services/fileService';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import RoomDetailsModal from '../components/modals/RoomDetailsModal';
-import UpgradeProModal from '../components/modals/UpgradeProModal';
+import { CodeBlock } from '../components/chat/CodeBlock';
 import { useToast } from '../context/ToastContext';
 import { LinkPreviewCard } from '../components/chat/LinkPreviewCard';
 import { useNotification } from '../context/NotificationContext';
 import { E2EEAttachment } from '../components/chat/E2EEAttachment';
-import CreatePollModal from '../components/modals/CreatePollModal';
-import { ImageGalleryModal } from '../components/modals/ImageGalleryModal';
 import type { GalleryImage } from '../components/modals/ImageGalleryModal';
-import { Whiteboard } from '../components/chat/Whiteboard';
 import { TicTacToeBoard } from '../components/chat/games/TicTacToeBoard';
 import { Virtuoso } from 'react-virtuoso';
 import type { VirtuosoHandle } from 'react-virtuoso';
 import { motion } from 'framer-motion';
+
+const RoomDetailsModal = lazy(() => import('../components/modals/RoomDetailsModal'));
+const UpgradeProModal = lazy(() => import('../components/modals/UpgradeProModal'));
+const CreatePollModal = lazy(() => import('../components/modals/CreatePollModal'));
+const ImageGalleryModal = lazy(() =>
+  import('../components/modals/ImageGalleryModal').then((m) => ({ default: m.ImageGalleryModal }))
+);
+const Whiteboard = lazy(() =>
+  import('../components/chat/Whiteboard').then((m) => ({ default: m.Whiteboard }))
+);
 
 const VanishTimer: React.FC<{
   messageId: string;
@@ -93,14 +97,9 @@ const markdownComponents: any = {
   code({_node, inline, className, children, ...props}: any) {
     const match = /language-(\w+)/.exec(className || '')
     return !inline && match ? (
-      <SyntaxHighlighter
-        style={vscDarkPlus as any}
-        language={match[1]}
-        PreTag="div"
-        {...props}
-      >
-        {String(children).replace(/\n$/, '')}
-      </SyntaxHighlighter>
+      <CodeBlock language={match[1]} {...props}>
+        {children}
+      </CodeBlock>
     ) : (
       <code className={className} {...props}>
         {children}
@@ -162,6 +161,10 @@ const RoomChatPage: React.FC = () => {
   const feedStartRef = useRef<HTMLDivElement | null>(null);
   const virtuosoRef = useRef<VirtuosoHandle | null>(null);
   const initialScrolledRoomRef = useRef<string | null>(null);
+  const isAtBottomRef = useRef(true);
+  const prevMsgCountRef = useRef(0);
+  const [isAtBottom, setIsAtBottom] = useState(true);
+  const [newMessagesBelowCount, setNewMessagesBelowCount] = useState(0);
 
   const [room, setRoom] = useState<RoomDetails | null>(null);
   
@@ -506,6 +509,35 @@ const RoomChatPage: React.FC = () => {
     observer.observe(el);
     return () => observer.disconnect();
   }, [roomId, hasMoreMessages, loadMoreMessages]);
+
+  // Reset scroll counters on room change & track new messages arriving while scrolled up
+  useEffect(() => {
+    prevMsgCountRef.current = 0;
+    isAtBottomRef.current = true;
+    setIsAtBottom(true);
+    setNewMessagesBelowCount(0);
+  }, [roomId]);
+
+  useEffect(() => {
+    if (!roomId) return;
+    if (roomMessages.length > prevMsgCountRef.current && initialScrolledRoomRef.current === roomId && !isAtBottomRef.current) {
+      const delta = roomMessages.length - prevMsgCountRef.current;
+      setNewMessagesBelowCount((prev) => prev + delta);
+    }
+    prevMsgCountRef.current = roomMessages.length;
+  }, [roomId, roomMessages.length]);
+
+  const scrollToLatest = () => {
+    if (roomMessages.length === 0) return;
+    virtuosoRef.current?.scrollToIndex({
+      index: roomMessages.length - 1,
+      align: 'end',
+      behavior: 'smooth',
+    });
+    isAtBottomRef.current = true;
+    setIsAtBottom(true);
+    setNewMessagesBelowCount(0);
+  };
 
   // Scroll to bottom once initial messages load for a room
   useEffect(() => {
@@ -1487,6 +1519,11 @@ const RoomChatPage: React.FC = () => {
               className="scrollbar-thin"
               style={{ height: '100%', width: '100%' }}
               atBottomStateChange={(atBottom) => {
+                isAtBottomRef.current = atBottom;
+                setIsAtBottom(atBottom);
+                if (atBottom) {
+                  setNewMessagesBelowCount(0);
+                }
                 if (atBottom && roomId && roomMessages.length > 0 && user) {
                   const lastMsg = roomMessages[roomMessages.length - 1];
                   const myLastRead = readReceipts[roomId]?.[user.id]?.messageId;
@@ -1921,6 +1958,20 @@ const RoomChatPage: React.FC = () => {
                 );
               }}
             />
+            {!isAtBottom && roomMessages.length > 0 && (
+              <button
+                type="button"
+                onClick={scrollToLatest}
+                className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#8b5cf6] hover:bg-[#7c3aed] text-white text-xs font-semibold shadow-lg shadow-purple-900/40 border border-white/15 transition-all cursor-pointer animate-fade-in"
+              >
+                <i className="fa-solid fa-arrow-down text-[10px]"></i>
+                <span>
+                  {newMessagesBelowCount > 0
+                    ? `${newMessagesBelowCount} new ${newMessagesBelowCount === 1 ? 'message' : 'messages'}`
+                    : 'Jump to latest'}
+                </span>
+              </button>
+            )}
           </div>
           
           {roomMessages.length === 0 && (
@@ -2424,23 +2475,27 @@ const RoomChatPage: React.FC = () => {
           </form>
         </div>
         
-        <CreatePollModal 
-          roomId={roomId || ''} 
-          isOpen={isPollModalOpen} 
-          onClose={() => setIsPollModalOpen(false)} 
-        />
-        <ImageGalleryModal
-          images={galleryImages}
-          initialIndex={galleryInitialIndex}
-          isOpen={galleryOpen}
-          onClose={() => setGalleryOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <CreatePollModal 
+            roomId={roomId || ''} 
+            isOpen={isPollModalOpen} 
+            onClose={() => setIsPollModalOpen(false)} 
+          />
+          <ImageGalleryModal
+            images={galleryImages}
+            initialIndex={galleryInitialIndex}
+            isOpen={galleryOpen}
+            onClose={() => setGalleryOpen(false)}
+          />
+        </Suspense>
         </>
         )}
 
         {activeView === 'whiteboard' && (
           <div className="w-full p-4 flex-1 min-h-[620px] shrink-0">
-            <Whiteboard roomId={roomId || ''} />
+            <Suspense fallback={<div className="text-xs text-text-muted p-6">Loading whiteboard...</div>}>
+              <Whiteboard roomId={roomId || ''} />
+            </Suspense>
           </div>
         )}
         </div>
@@ -2642,19 +2697,23 @@ const RoomChatPage: React.FC = () => {
       )}
 
       {showRoomDetails && (
-        <RoomDetailsModal
-          isOpen={showRoomDetails}
-          onClose={() => setShowRoomDetails(false)}
-          room={room || { id: 'unknown', name: 'Unknown Room' }}
-          memberCount={memberList.length}
-        />
+        <Suspense fallback={null}>
+          <RoomDetailsModal
+            isOpen={showRoomDetails}
+            onClose={() => setShowRoomDetails(false)}
+            room={room || { id: 'unknown', name: 'Unknown Room' }}
+            memberCount={memberList.length}
+          />
+        </Suspense>
       )}
 
       {showUpgradePro && (
-        <UpgradeProModal
-          isOpen={showUpgradePro}
-          onClose={() => setShowUpgradePro(false)}
-        />
+        <Suspense fallback={null}>
+          <UpgradeProModal
+            isOpen={showUpgradePro}
+            onClose={() => setShowUpgradePro(false)}
+          />
+        </Suspense>
       )}
 
       {/* Modals & Overlays */}

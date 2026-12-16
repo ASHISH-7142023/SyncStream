@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { WebRtcSignal } from '../context/SocketContext';
 import { Client } from '@stomp/stompjs';
+import { buildIceServers } from '../utils/webrtcConfig';
 
 interface UseWebRTCProps {
   roomId: string;
@@ -10,12 +11,7 @@ interface UseWebRTCProps {
   sendWebRtcSignal: (signal: WebRtcSignal) => void;
 }
 
-const ICE_SERVERS = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-  ],
-};
+const ICE_SERVERS = buildIceServers();
 
 /**
  * Custom hook managing the complex lifecycle of RTCPeerConnections.

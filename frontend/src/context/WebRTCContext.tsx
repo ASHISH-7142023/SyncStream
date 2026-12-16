@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import { useAuth } from './AuthContext';
 import { useSocket } from './SocketContext';
 import type { IMessage } from '@stomp/stompjs';
+import { buildIceServers } from '../utils/webrtcConfig';
 
 interface WebRTCContextType {
   isCallActive: boolean;
@@ -20,12 +21,7 @@ interface WebRTCContextType {
 
 const WebRTCContext = createContext<WebRTCContextType | undefined>(undefined);
 
-const ICE_SERVERS = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-  ],
-};
+const ICE_SERVERS = buildIceServers();
 
 export const WebRTCProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
