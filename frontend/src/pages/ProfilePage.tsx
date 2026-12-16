@@ -89,15 +89,14 @@ const ProfilePage: React.FC = () => {
   const [tempBio, setTempBio] = useState(user?.bio || '');
   const [tempTitle, setTempTitle] = useState(user?.title || '');
   const [tempLocation, setTempLocation] = useState(user?.location || '');
-  const [localTimeLabel, setLocalTimeLabel] = useState(() =>
-    new Intl.DateTimeFormat(undefined, { timeStyle: 'short', timeZoneName: 'short' }).format(new Date())
-  );
+  const formatLocalTime = () =>
+    new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date());
+
+  const [localTimeLabel, setLocalTimeLabel] = useState(formatLocalTime);
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setLocalTimeLabel(
-        new Intl.DateTimeFormat(undefined, { timeStyle: 'short', timeZoneName: 'short' }).format(new Date())
-      );
+      setLocalTimeLabel(formatLocalTime());
     }, 30000);
     return () => clearInterval(interval);
   }, []);
