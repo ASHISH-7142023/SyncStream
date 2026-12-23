@@ -8,13 +8,9 @@ import { useToast } from '../context/ToastContext';
 import { useNotification } from '../context/NotificationContext';
 import { GlobalSearchModal } from '../components/modals/GlobalSearchModal';
 import { NotificationBell } from '../components/notifications/NotificationBell';
+import { getRoomMemberCount, openRoomWithAutoJoin, type RoomSummary } from '../utils/roomHelper';
 
-interface Room {
-  id: string;
-  name: string;
-  description?: string;
-  isDirectMessage?: boolean;
-}
+type Room = RoomSummary;
 
 /**
  * Main dashboard layout featuring global statistics and room feed.
@@ -24,8 +20,9 @@ const DashboardPage: React.FC = () => {
   const { unreadRoomCounts, presenceUsers } = useSocket();
   const { notifications } = useNotification();
   const navigate = useNavigate();
-  const { rooms, onOpenCreateModal } = useOutletContext<{ 
+  const { rooms, fetchRooms, onOpenCreateModal } = useOutletContext<{ 
     rooms: Room[]; 
+    fetchRooms?: () => Promise<void>;
     onOpenCreateModal: () => void;
   }>();
 
@@ -193,7 +190,7 @@ const DashboardPage: React.FC = () => {
                 return (
                 <button 
                   key={r.id} 
-                  onClick={() => navigate(`/rooms/${r.id}`)}
+                  onClick={() => openRoomWithAutoJoin(r, user?.id, fetchRooms, navigate)}
                   className="w-full flex items-center justify-between px-3 py-2 text-gray-200 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
                 >
                   <div className="flex items-center gap-3 truncate">
@@ -227,7 +224,7 @@ const DashboardPage: React.FC = () => {
                 return (
                 <button 
                   key={r.id} 
-                  onClick={() => navigate(`/rooms/${r.id}`)}
+                  onClick={() => openRoomWithAutoJoin(r, user?.id, fetchRooms, navigate)}
                   className="w-full flex items-center justify-between px-3 py-2 text-gray-200 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
                 >
                   <div className="flex items-center gap-3 truncate">
@@ -436,7 +433,7 @@ const DashboardPage: React.FC = () => {
                       onClick={() => {
                         const targetRoom = rooms.find(r => r.name.toLowerCase() === act.room.toLowerCase());
                         if (targetRoom) {
-                          navigate(`/rooms/${targetRoom.id}`);
+                          openRoomWithAutoJoin(targetRoom, user?.id, fetchRooms, navigate);
                         } else {
                           navigate('/rooms');
                         }
@@ -486,7 +483,7 @@ const DashboardPage: React.FC = () => {
                       return (
                         <div 
                           key={room.id}
-                          onClick={() => navigate(`/rooms/${room.id}`)}
+                          onClick={() => openRoomWithAutoJoin(room, user?.id, fetchRooms, navigate)}
                           className="flex items-center gap-3 p-3 hover:bg-bg-hover rounded-lg transition-all group cursor-pointer hover:translate-x-1 hover:scale-[1.02] active:scale-[0.98]"
                         >
                           <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${colorClass} group-hover:rotate-6 transition-transform`}>
@@ -498,7 +495,7 @@ const DashboardPage: React.FC = () => {
                           </div>
                           <div className="flex items-center gap-3 shrink-0">
                             <span className="text-xs text-text-muted flex items-center gap-1">
-                              <i className="fa-regular fa-user text-[10px]"></i> {Math.floor(room.name.length * 1.5 + 4)}
+                              <i className="fa-regular fa-user text-[10px]"></i> {getRoomMemberCount(room)}
                             </span>
                             <div className="relative flex h-1.5 w-1.5 shrink-0">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-green opacity-75"></span>

@@ -347,6 +347,7 @@ const RoomChatPage: React.FC = () => {
   const [galleryInitialIndex, setGalleryInitialIndex] = useState(0);
 
   const [customEmojis, setCustomEmojis] = useState<any[]>([]);
+  const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     import('../services/emojiService').then(({ emojiService }) => {
@@ -354,7 +355,21 @@ const RoomChatPage: React.FC = () => {
         setCustomEmojis(emojis);
       }).catch(err => console.error("Failed to fetch custom emojis:", err));
     });
+    api.get('/api/users/me/bookmarks')
+      .then((res) => setBookmarkedIds(new Set(res.data || [])))
+      .catch(() => {});
   }, []);
+
+  const handleToggleBookmark = async (messageId?: string) => {
+    if (!messageId) return;
+    try {
+      const res = await api.post(`/api/users/me/bookmarks/${messageId}`);
+      setBookmarkedIds(new Set(res.data?.bookmarkedMessageIds || []));
+      addToast(res.data?.bookmarked ? 'Message bookmarked!' : 'Bookmark removed', 'info');
+    } catch (err: any) {
+      addToast(err?.response?.data?.message || 'Failed to update bookmark', 'error');
+    }
+  };
 
   const parseEmojis = (text: string) => {
     let parsed = text;
@@ -1942,6 +1957,20 @@ const RoomChatPage: React.FC = () => {
                         <svg fill="none" height="14" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="14" xmlns="http://www.w3.org/2000/svg"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>
                         Reply
                       </button>
+                      {msg.id && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleBookmark(msg.id)}
+                          className={`flex items-center gap-1 px-2 py-1 bg-transparent border border-transparent rounded-lg hover:bg-[#1f2233] hover:border-white/10 transition-colors text-xs font-medium cursor-pointer ${
+                            bookmarkedIds.has(msg.id)
+                              ? 'text-amber-400 opacity-100'
+                              : 'text-text-muted opacity-0 group-hover:opacity-100'
+                          }`}
+                          title={bookmarkedIds.has(msg.id) ? 'Remove Bookmark' : 'Bookmark Message'}
+                        >
+                          <i className={`${bookmarkedIds.has(msg.id) ? 'fa-solid' : 'fa-regular'} fa-bookmark`}></i>
+                        </button>
+                      )}
                     </div>
                     
                     {/* Thread Indicator */}

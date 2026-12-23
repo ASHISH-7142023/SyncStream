@@ -20,9 +20,6 @@ public interface MessageRepository extends MongoRepository<Message, String> {
     long countBySenderId(String senderId);
     long countBySenderIdAndParentIdIsNotNull(String senderId);
 
-    @Query(value = "{ 'reactions': { $exists: true, $ne: {} } }", fields = "{ 'reactions': 1 }")
-    List<Message> findAllReactionMaps();
-
     List<Message> findByParentIdOrderByCreatedAtAsc(String parentId);
     
     Page<Message> findAllBy(TextCriteria criteria, Pageable pageable);

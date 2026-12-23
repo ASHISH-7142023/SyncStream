@@ -175,6 +175,22 @@ public class RoomService {
         return isAdmin(room, userId) || room.getModerators().contains(userId);
     }
 
+    public boolean canManageWebhooks(Room room, String userId) {
+        if (room == null || userId == null) {
+            return false;
+        }
+        if (isAdmin(room, userId)) {
+            return true;
+        }
+        String assignedRoleId = room.getMemberRoles() != null ? room.getMemberRoles().get(userId) : null;
+        if (assignedRoleId == null || room.getCustomRoles() == null) {
+            return false;
+        }
+        return room.getCustomRoles().stream()
+                .filter(role -> assignedRoleId.equals(role.getId()) && role.getPermissions() != null)
+                .anyMatch(role -> role.getPermissions().contains("MANAGE_WEBHOOKS"));
+    }
+
     public Room updateRole(String roomId, String targetUserId, String role, String requesterId) {
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new IllegalArgumentException("Room not found"));

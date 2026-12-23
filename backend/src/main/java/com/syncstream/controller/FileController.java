@@ -11,14 +11,30 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/files")
-@CrossOrigin(origins = "*")
 /**
- * REST API for file uploads and media handling.
+ * REST API for authenticated file uploads and safe media delivery.
  */
 public class FileController {
+
+    private static final Set<String> SAFE_INLINE_TYPES = Set.of(
+            "image/png",
+            "image/jpeg",
+            "image/jpg",
+            "image/gif",
+            "image/webp",
+            "audio/webm",
+            "audio/ogg",
+            "audio/mpeg",
+            "audio/mp4",
+            "audio/wav",
+            "video/mp4",
+            "video/webm",
+            "application/pdf"
+    );
 
     private final FileService fileService;
 
@@ -30,11 +46,12 @@ public class FileController {
     public ResponseEntity<?> uploadFile(@RequestParam("file") MultipartFile file) {
         try {
             String fileId = fileService.storeFile(file);
+            String rawType = file.getContentType();
             return ResponseEntity.ok(java.util.Map.of(
                     "fileId", fileId,
-                    "fileName", file.getOriginalFilename(),
+                    "fileName", file.getOriginalFilename() != null ? file.getOriginalFilename() : "file",
                     "fileSize", file.getSize(),
-                    "fileType", file.getContentType()
+                    "fileType", rawType != null ? rawType : MediaType.APPLICATION_OCTET_STREAM_VALUE
             ));
         } catch (IOException e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -51,21 +68,38 @@ public class FileController {
             }
 
             MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;
+            boolean safeInline = false;
             try {
                 if (resource.getContentType() != null && !resource.getContentType().isBlank()) {
-                    mediaType = MediaType.parseMediaType(resource.getContentType());
+                    MediaType parsed = MediaType.parseMediaType(resource.getContentType());
+                    String baseType = (parsed.getType() + "/" + parsed.getSubtype()).toLowerCase();
+                    if (SAFE_INLINE_TYPES.contains(baseType)) {
+                        mediaType = parsed;
+                        safeInline = true;
+                    }
                 }
             } catch (Exception ignored) {
                 mediaType = MediaType.APPLICATION_OCTET_STREAM;
             }
 
+            String safeFilename = sanitizeFilename(resource.getFilename());
+            String disposition = (safeInline ? "inline" : "attachment") + "; filename=\"" + safeFilename + "\"";
+
             return ResponseEntity.ok()
                     .contentType(mediaType)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                    .header("X-Content-Type-Options", "nosniff")
+                    .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
                     .body(new InputStreamResource(resource.getInputStream()));
         } catch (Exception e) {
             return ResponseEntity.internalServerError().build();
         }
+    }
+
+    private String sanitizeFilename(String filename) {
+        if (filename == null || filename.isBlank()) {
+            return "file";
+        }
+        return filename.replaceAll("[\\r\\n\";\\\\/]+", "_");
     }
 }
 

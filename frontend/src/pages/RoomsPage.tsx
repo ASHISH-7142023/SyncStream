@@ -1,20 +1,22 @@
 import React, { useState } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
+import { useSocket } from '../context/SocketContext';
 import { getAvatarForUser } from '../utils/avatarHelper';
 import { useToast } from '../context/ToastContext';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useVoiceLounge } from '../context/VoiceLoungeContext';
+import {
+  formatRoomCreatedRelative,
+  getRoomMemberCount,
+  getRoomOnlineCount,
+  isUserRoomMember,
+  openRoomWithAutoJoin,
+  type RoomSummary,
+} from '../utils/roomHelper';
 
-interface Room {
-  id: string;
-  name: string;
-  description?: string;
-  isPrivate?: boolean;
-  isDirectMessage?: boolean;
+interface Room extends RoomSummary {
   directMessage?: boolean;
-  isVoiceChannel?: boolean;
   voiceChannel?: boolean;
 }
 
@@ -23,6 +25,7 @@ interface Room {
  */
 const RoomsPage: React.FC = () => {
   const { user, logout } = useAuth();
+  const { presenceUsers } = useSocket();
   const navigate = useNavigate();
   const { rooms, fetchRooms, onOpenCreateModal } = useOutletContext<{ 
     rooms: Room[]; 
@@ -37,26 +40,15 @@ const RoomsPage: React.FC = () => {
   const { addToast } = useToast();
   const { lounges, activeLoungeId, joinLounge, leaveLounge } = useVoiceLounge();
 
-  const handleJoinAndNavigate = async (room: Room) => {
-    try {
-      const alreadyJoined = rooms.some((r) => r.id === room.id);
-      if (!alreadyJoined) {
-        await api.post(`/api/rooms/${room.id}/join`);
-        await fetchRooms();
-      }
-      navigate(`/rooms/${room.id}`);
-    } catch (err) {
-      console.error('Failed to join room', err);
-      navigate(`/rooms/${room.id}`);
-    }
-  };
+  const handleJoinAndNavigate = (room: Room) =>
+    openRoomWithAutoJoin(room, user?.id, fetchRooms, navigate);
 
   const filteredRooms = rooms.filter((room) => {
     if (room.isDirectMessage) return false;
     const matchesSearch = room.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           (room.description || '').toLowerCase().includes(searchQuery.toLowerCase());
     
-    if (activeTab === 'Joined') return matchesSearch; 
+    if (activeTab === 'Joined') return matchesSearch && isUserRoomMember(room, user?.id); 
     if (activeTab === 'Public') return matchesSearch && !room.isPrivate;
     return matchesSearch;
   });
@@ -357,19 +349,19 @@ const RoomsPage: React.FC = () => {
                       <div className="flex items-center gap-6 shrink-0 text-sm">
                         <div className="text-center min-w-[3rem]">
                           <div className="flex items-center justify-center gap-1.5 text-bright font-medium">
-                            👥 {Math.floor(room.name.length * 1.5 + 4)}
+                            👥 {getRoomMemberCount(room)}
                           </div>
                           <div className="text-xs text-dim">Members</div>
                         </div>
                         <div className="text-center min-w-[3rem]">
                           <div className="flex items-center justify-center gap-1.5 text-bright font-medium">
-                            <span className="w-1.5 h-1.5 rounded-full bg-success"></span> {Math.max(1, Math.floor(room.name.length / 2))}
+                            <span className="w-1.5 h-1.5 rounded-full bg-success"></span> {getRoomOnlineCount(room, presenceUsers)}
                           </div>
                           <div className="text-xs text-dim">Online</div>
                         </div>
                         <div className="text-right min-w-[4rem] hidden sm:block">
-                          <div className="text-bright">{room.name.length % 2 === 0 ? `${room.name.length}m ago` : `${Math.floor(room.name.length / 3) + 1}h ago`}</div>
-                          <div className="text-xs text-dim">Last active</div>
+                          <div className="text-bright">{formatRoomCreatedRelative(room.createdAt)}</div>
+                          <div className="text-xs text-dim">Created</div>
                         </div>
                       </div>
                       <button 

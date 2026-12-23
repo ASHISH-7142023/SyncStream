@@ -144,6 +144,11 @@ describe('Collaboration & Dynamic Profile Flows', () => {
     cy.intercept('GET', '**/api/rooms/unread', { statusCode: 200, body: {} });
     cy.intercept('GET', '**/api/friends*', { statusCode: 200, body: [] });
     cy.intercept('GET', '**/api/emojis', { statusCode: 200, body: [] });
+    cy.intercept('GET', '**/api/users/me/bookmarks', { statusCode: 200, body: [] });
+    cy.intercept('POST', '**/api/rooms/*/join', {
+      statusCode: 200,
+      body: { id: 'room-1', name: 'General', members: ['user-1'] },
+    }).as('joinRoom');
     cy.intercept('GET', '**/api/notifications*', { statusCode: 200, body: [] });
     cy.intercept('GET', '**/api/health', { statusCode: 200, body: { status: 'UP' } });
   });
@@ -195,6 +200,8 @@ describe('Collaboration & Dynamic Profile Flows', () => {
     cy.contains('Upload File or Image').should('exist');
     cy.contains('Create a Poll').should('exist');
     cy.contains('Play Tic-Tac-Toe').should('exist');
+    cy.contains('Play Skribbl (skribbl.io)').should('exist');
+    cy.contains('Roll Dice (1-100)').should('not.exist');
     cy.contains('Record Voice Message').should('exist');
 
     // Emoji picker English keyword search
@@ -224,5 +231,27 @@ describe('Collaboration & Dynamic Profile Flows', () => {
     cy.contains('Hold Space or Hold Here to Talk').should('exist');
     cy.get('button[title="Disconnect from Voice Lounge"]').click({ force: true });
     cy.get('[data-testid="voice-lounge-dock"]').should('not.exist');
+  });
+
+  it('resolves room invite links and renders real room member counts', () => {
+    cy.visit('/invite/room-1', {
+      onBeforeLoad(win) {
+        win.localStorage.setItem('token', 'mock-jwt-token');
+        win.localStorage.setItem('username', 'ashish');
+      },
+    });
+
+    cy.wait('@joinRoom', { timeout: 15000 });
+    cy.url({ timeout: 15000 }).should('include', '/rooms/room-1');
+
+    cy.visit('/rooms', {
+      onBeforeLoad(win) {
+        win.localStorage.setItem('token', 'mock-jwt-token');
+        win.localStorage.setItem('username', 'ashish');
+      },
+    });
+    cy.wait('@getRooms', { timeout: 15000 });
+    cy.contains('General').should('exist');
+    cy.contains('Members').parent().should('contain.text', '1');
   });
 });

@@ -3,22 +3,30 @@ package com.syncstream.controller;
 import com.syncstream.dto.UpdateProfileRequest;
 import com.syncstream.dto.UserDto;
 import com.syncstream.model.Message;
-import com.syncstream.model.User;
 import com.syncstream.model.PresenceStatus;
+import com.syncstream.model.Room;
+import com.syncstream.model.User;
 import com.syncstream.repository.MessageRepository;
 import com.syncstream.repository.NotificationRepository;
 import com.syncstream.repository.RoomRepository;
 import com.syncstream.repository.UserRepository;
 import com.syncstream.service.PresenceService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationResults;
+import org.springframework.data.mongodb.core.aggregation.ObjectOperators;
+import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @RestController
@@ -31,6 +39,7 @@ public class UserController {
     private final MessageRepository messageRepository;
     private final RoomRepository roomRepository;
     private final NotificationRepository notificationRepository;
+    private final MongoTemplate mongoTemplate;
 
     @GetMapping("/me/stats")
     public ResponseEntity<Map<String, Long>> getMyStats(@AuthenticationPrincipal User currentUser) {
@@ -40,20 +49,18 @@ public class UserController {
         String userId = currentUser.getId();
         String username = currentUser.getUsername();
 
-        long roomsCount = roomRepository.findByMembersContaining(userId).size();
+        List<Room> userRooms = roomRepository.findByMembersContaining(userId);
+        List<String> roomIds = userRooms.stream().map(Room::getId).collect(Collectors.toList());
+
+        long roomsCount = userRooms.size();
         long messagesCount = messageRepository.countBySenderId(userId);
         long threadsCount = messageRepository.countBySenderIdAndParentIdIsNotNull(userId);
         long mentionsCount = notificationRepository.countByUserIdAndType(userId, "MENTION");
+        long reactionsCount = countUserReactionsInRooms(roomIds, username, userId);
 
-        long reactionsCount = 0;
-        for (Message msg : messageRepository.findAllReactionMaps()) {
-            if (msg.getReactions() == null) continue;
-            for (List<String> reactors : msg.getReactions().values()) {
-                if (reactors != null && (reactors.contains(username) || reactors.contains(userId))) {
-                    reactionsCount++;
-                }
-            }
-        }
+        long bookmarksCount = userRepository.findById(userId)
+                .map(u -> u.getBookmarkedMessageIds() != null ? (long) u.getBookmarkedMessageIds().size() : 0L)
+                .orElse(0L);
 
         Map<String, Long> stats = new HashMap<>();
         stats.put("roomsCount", roomsCount);
@@ -61,8 +68,80 @@ public class UserController {
         stats.put("threadsCount", threadsCount);
         stats.put("mentionsCount", mentionsCount);
         stats.put("reactionsCount", reactionsCount);
-        stats.put("bookmarksCount", 0L);
+        stats.put("bookmarksCount", bookmarksCount);
         return ResponseEntity.ok(stats);
+    }
+
+    private long countUserReactionsInRooms(List<String> roomIds, String username, String userId) {
+        if (roomIds == null || roomIds.isEmpty()) {
+            return 0L;
+        }
+        Aggregation aggregation = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("roomId").in(roomIds).and("reactions").exists(true)),
+                Aggregation.project().and(ObjectOperators.ObjectToArray.valueOfToArray("reactions")).as("pairs"),
+                Aggregation.unwind("pairs"),
+                Aggregation.match(Criteria.where("pairs.v").in(username, userId)),
+                Aggregation.count().as("total")
+        );
+        AggregationResults<Map> results = mongoTemplate.aggregate(aggregation, Message.class, Map.class);
+        Map mapped = results.getUniqueMappedResult();
+        if (mapped == null || mapped.get("total") == null) {
+            return 0L;
+        }
+        return ((Number) mapped.get("total")).longValue();
+    }
+
+    @GetMapping("/me/bookmarks")
+    public ResponseEntity<Set<String>> getMyBookmarks(@AuthenticationPrincipal User currentUser) {
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        Set<String> ids = userRepository.findById(currentUser.getId())
+                .map(u -> u.getBookmarkedMessageIds() != null ? u.getBookmarkedMessageIds() : Set.<String>of())
+                .orElse(Set.of());
+        return ResponseEntity.ok(ids);
+    }
+
+    @PostMapping("/me/bookmarks/{messageId}")
+    public ResponseEntity<?> toggleBookmark(
+            @PathVariable String messageId,
+            @AuthenticationPrincipal User currentUser) {
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        Message message = messageRepository.findById(messageId).orElse(null);
+        if (message == null) {
+            return ResponseEntity.notFound().build();
+        }
+        Room room = roomRepository.findById(message.getRoomId()).orElse(null);
+        if (room == null || room.getMembers() == null || !room.getMembers().contains(currentUser.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "You must be a member of the room to bookmark this message"));
+        }
+
+        User user = userRepository.findById(currentUser.getId()).orElse(null);
+        if (user == null) {
+            return ResponseEntity.notFound().build();
+        }
+        if (user.getBookmarkedMessageIds() == null) {
+            user.setBookmarkedMessageIds(new HashSet<>());
+        }
+
+        boolean bookmarked;
+        if (user.getBookmarkedMessageIds().contains(messageId)) {
+            user.getBookmarkedMessageIds().remove(messageId);
+            bookmarked = false;
+        } else {
+            user.getBookmarkedMessageIds().add(messageId);
+            bookmarked = true;
+        }
+        userRepository.save(user);
+
+        return ResponseEntity.ok(Map.of(
+                "bookmarked", bookmarked,
+                "bookmarksCount", user.getBookmarkedMessageIds().size(),
+                "bookmarkedMessageIds", user.getBookmarkedMessageIds()
+        ));
     }
 
     @GetMapping("/search")

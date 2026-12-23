@@ -176,35 +176,49 @@ public class MessageService {
     }
 
     public Message toggleReaction(String messageId, String emoji, String username) {
+        return messageRepository.findById(messageId)
+                .map(message -> applyReactionToggle(message, emoji, username))
+                .orElseThrow(() -> new IllegalArgumentException("Message not found"));
+    }
+
+    public Message toggleReactionForMember(String messageId, String emoji, String userId, String username) {
         return messageRepository.findById(messageId).map(message -> {
-            java.util.Map<String, List<String>> reactions = message.getReactions();
-            if (reactions == null) {
-                reactions = new java.util.HashMap<>();
+            com.syncstream.model.Room room = roomRepository.findById(message.getRoomId()).orElse(null);
+            if (room == null || room.getMembers() == null || !room.getMembers().contains(userId)) {
+                throw new SecurityException("You must be a member of the room to react to this message");
             }
-            List<String> users = reactions.getOrDefault(emoji, new java.util.ArrayList<>());
-            if (users.contains(username)) {
-                users.remove(username);
-                if (users.isEmpty()) {
-                    reactions.remove(emoji);
-                } else {
-                    reactions.put(emoji, users);
-                }
+            return applyReactionToggle(message, emoji, username);
+        }).orElseThrow(() -> new IllegalArgumentException("Message not found"));
+    }
+
+    private Message applyReactionToggle(Message message, String emoji, String username) {
+        java.util.Map<String, List<String>> reactions = message.getReactions();
+        if (reactions == null) {
+            reactions = new java.util.HashMap<>();
+        }
+        List<String> users = reactions.getOrDefault(emoji, new java.util.ArrayList<>());
+        if (users.contains(username)) {
+            users.remove(username);
+            if (users.isEmpty()) {
+                reactions.remove(emoji);
             } else {
-                users.add(username);
                 reactions.put(emoji, users);
             }
-            message.setReactions(reactions);
-            Message savedMessage = messageRepository.save(message);
-            
-            // Broadcast the updated message
-            try {
-                String jsonMessage = objectMapper.writeValueAsString(savedMessage);
-                redisTemplate.convertAndSend("syncstream:room:" + savedMessage.getRoomId(), jsonMessage);
-            } catch (Exception e) {
-                // Ignore parsing error
-            }
-            return savedMessage;
-        }).orElseThrow(() -> new IllegalArgumentException("Message not found"));
+        } else {
+            users.add(username);
+            reactions.put(emoji, users);
+        }
+        message.setReactions(reactions);
+        Message savedMessage = messageRepository.save(message);
+
+        // Broadcast the updated message
+        try {
+            String jsonMessage = objectMapper.writeValueAsString(savedMessage);
+            redisTemplate.convertAndSend("syncstream:room:" + savedMessage.getRoomId(), jsonMessage);
+        } catch (Exception e) {
+            // Ignore parsing error
+        }
+        return savedMessage;
     }
 
     public Page<Message> searchMessages(String roomId, String keyword, int page, int size) {

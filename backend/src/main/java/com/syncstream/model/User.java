@@ -66,6 +66,9 @@ public class User implements UserDetails {
 
     private java.util.List<String> badges;
 
+    @Builder.Default
+    private java.util.Set<String> bookmarkedMessageIds = new java.util.HashSet<>();
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER"));

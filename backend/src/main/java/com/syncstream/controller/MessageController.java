@@ -6,9 +6,12 @@ import com.syncstream.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/messages")
@@ -31,19 +34,26 @@ public class MessageController {
         Page<Message> results = messageService.searchGlobalMessages(query, user.getId(), PageRequest.of(page, size));
         return ResponseEntity.ok(results);
     }
+
     @PostMapping("/{id}/reactions")
-    public ResponseEntity<Message> toggleReaction(
+    public ResponseEntity<?> toggleReaction(
             @PathVariable("id") String messageId,
             @RequestBody java.util.Map<String, String> payload,
             @AuthenticationPrincipal User user) {
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
         String emoji = payload.get("emoji");
         if (emoji == null || emoji.trim().isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
 
         try {
-            Message updatedMessage = messageService.toggleReaction(messageId, emoji, user.getId());
+            Message updatedMessage = messageService.toggleReactionForMember(
+                    messageId, emoji, user.getId(), user.getUsername());
             return ResponseEntity.ok(updatedMessage);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }

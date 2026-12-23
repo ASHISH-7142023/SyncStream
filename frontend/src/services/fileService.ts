@@ -23,7 +23,9 @@ export const fileService = {
 
   getFileUrl: (fileId: string): string => {
     const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '' : 'http://localhost:8080');
-    return `${API_BASE_URL}/api/files/${fileId}`;
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    const base = `${API_BASE_URL}/api/files/${fileId}`;
+    return token ? `${base}?token=${encodeURIComponent(token)}` : base;
   }
 };
 
