@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useWebRTC } from '../context/WebRTCContext';
 import { PhoneOff, Mic, MicOff, Video, VideoOff, MonitorUp, Maximize2, Minimize2 } from 'lucide-react';
 
@@ -28,9 +29,11 @@ const VideoStream: React.FC<{ stream: MediaStream; muted?: boolean; isLocal?: bo
 };
 
 export const VideoCall: React.FC = () => {
+  const location = useLocation();
   const [isMinimized, setIsMinimized] = React.useState(false);
   const {
     isCallActive,
+    activeRoomId,
     localStream,
     remoteStreams,
     leaveCall,
@@ -51,7 +54,7 @@ export const VideoCall: React.FC = () => {
                    totalParticipants <= 4 ? 'grid-cols-2 lg:grid-cols-2' :
                    'grid-cols-2 lg:grid-cols-3';
 
-  if (!isCallActive) return null;
+  if (!isCallActive || (activeRoomId && location.pathname === `/rooms/${activeRoomId}`)) return null;
 
   if (isMinimized) {
     return (

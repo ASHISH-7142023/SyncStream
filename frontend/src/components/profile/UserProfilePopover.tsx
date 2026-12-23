@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import ClickAwayListener from 'react-click-away-listener';
 import api from '../../services/api';
 import { useSocket } from '../../context/SocketContext';
+import { useToast } from '../../context/ToastContext';
 
 interface UserProfile {
   id: string;
@@ -45,6 +46,7 @@ const getStatusText = (status: string, customStatus?: string) => {
 };
 
 const UserProfilePopover: React.FC<UserProfilePopoverProps> = ({ username, onClose, position }) => {
+  const { addToast } = useToast();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const { presenceUsers } = useSocket();
@@ -160,7 +162,7 @@ const UserProfilePopover: React.FC<UserProfilePopoverProps> = ({ username, onClo
                 className="w-full bg-[#0f111a] border border-white/10 rounded-md px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-brand-500 transition-colors"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
-                    alert(`Message feature to ${username} coming soon!`);
+                    addToast(`Direct messaging to @${username} can be opened from the Friends or Direct Messages panel.`, 'info');
                   }
                 }}
               />

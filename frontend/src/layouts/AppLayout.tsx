@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import api from '../services/api';
@@ -47,18 +47,23 @@ const AppLayout: React.FC = () => {
     };
   }, []);
 
-  const fetchRooms = async () => {
+  const fetchRooms = useCallback(async () => {
     try {
       const response = await api.get('/api/rooms');
       setRooms(response.data);
     } catch (error) {
       console.error('Failed to load rooms list', error);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchRooms();
-  }, []);
+  }, [fetchRooms]);
+
+  const outletContextValue = useMemo(
+    () => ({ rooms, fetchRooms, onOpenCreateModal: () => setIsCreateModalOpen(true) }),
+    [rooms, fetchRooms]
+  );
 
   const handleRoomCreated = (newRoom: Room) => {
     setRooms((prev) => [...prev, newRoom]);
@@ -77,7 +82,7 @@ const AppLayout: React.FC = () => {
           transition={{ duration: 0.2 }}
           className="h-full w-full"
         >
-          <Outlet context={{ rooms, fetchRooms, onOpenCreateModal: () => setIsCreateModalOpen(true) }} />
+          <Outlet context={outletContextValue} />
         </motion.div>
       </AnimatePresence>
 

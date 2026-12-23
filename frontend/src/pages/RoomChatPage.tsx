@@ -6,7 +6,7 @@ import api from '../services/api';
 import { getAvatarForUser } from '../utils/avatarHelper';
 import { ThreadPanel } from '../components/chat/ThreadPanel';
 import { VideoGrid } from '../components/chat/VideoGrid';
-import { useWebRTC } from '../hooks/useWebRTC';
+import { useWebRTC } from '../context/WebRTCContext';
 import { fileService } from '../services/fileService';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -18,6 +18,8 @@ import { E2EEAttachment } from '../components/chat/E2EEAttachment';
 import type { GalleryImage } from '../components/modals/ImageGalleryModal';
 import { TicTacToeBoard } from '../components/chat/games/TicTacToeBoard';
 import { DEFAULT_SKRIBBL_URL, extractSkribblUrl, normalizeSkribblUrl } from '../utils/skribblHelper';
+import { EmojiPickerPopover } from '../components/chat/EmojiPickerPopover';
+import { CustomEmojiModal } from '../components/modals/CustomEmojiModal';
 import { VoiceLoungeSidebarSection } from '../components/chat/VoiceLoungeSidebarSection';
 import { VoiceLoungeDock } from '../components/chat/VoiceLoungeDock';
 import { Virtuoso } from 'react-virtuoso';
@@ -137,29 +139,36 @@ const RoomChatPage: React.FC = () => {
   const { user, logout, privateKey } = useAuth();
   const { 
     connectionStatus, messages, typingUsers, presenceUsers, readReceipts, unreadRoomCounts,
-    joinRoom, leaveRoom, sendMessage, sendReaction, sendTyping, loadMessages, hasMoreMessages, loadMoreMessages, updateMessage, sendReadReceipt, getStompClient, sendWebRtcSignal, editMessage, deleteMessage, sendPollVote
+    joinRoom, leaveRoom, sendMessage, sendReaction, sendTyping, loadMessages, hasMoreMessages, loadMoreMessages, updateMessage, sendReadReceipt, editMessage, deleteMessage, sendPollVote
   } = useSocket();
   const { notifications, markAsRead: markNotificationAsRead } = useNotification();
 
   const {
-    inCall,
+    isCallActive,
+    activeRoomId,
     localStream,
     remoteStreams,
-    isMicOn,
-    isVideoOn,
-    startCall,
+    isMuted,
+    isVideoOff,
+    joinCall,
     leaveCall,
-    toggleMic,
+    toggleMute: toggleMic,
     toggleVideo,
-    toggleScreenShare,
+    startScreenShare: toggleScreenShare,
     isScreenSharing,
-  } = useWebRTC({
-    roomId: roomId || '',
-    userId: user?.id || '',
-    username: user?.username || '',
-    getStompClient,
-    sendWebRtcSignal,
-  });
+  } = useWebRTC();
+  const inCall = isCallActive && activeRoomId === roomId;
+  const isMicOn = !isMuted;
+  const isVideoOn = !isVideoOff;
+  const startCall = React.useCallback(
+    (videoOffByDefault: boolean = false) => {
+      if (roomId) {
+        return joinCall(roomId, videoOffByDefault);
+      }
+      return Promise.resolve();
+    },
+    [roomId, joinCall]
+  );
 
   const { addToast } = useToast();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -276,21 +285,18 @@ const RoomChatPage: React.FC = () => {
     setShowCommandMenu(false);
   };
   const [loadingRoom, setLoadingRoom] = useState(true);
+  const [roomLoadError, setRoomLoadError] = useState<{ status?: number; message: string } | null>(null);
+  const [joiningFromError, setJoiningFromError] = useState(false);
   const [pinnedClosed, setPinnedClosed] = useState(false);
   const [isPollModalOpen, setIsPollModalOpen] = useState(false);
   const [showMembersSidebar, setShowMembersSidebar] = useState(true);
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [selectedEmojiCategory, setSelectedEmojiCategory] = useState(0);
-  const [emojiSearchQuery, setEmojiSearchQuery] = useState('');
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const [showPlusMenu, setShowPlusMenu] = useState(false);
   const plusMenuRef = useRef<HTMLDivElement>(null);
   const [showCustomEmojiModal, setShowCustomEmojiModal] = useState(false);
-  const [customEmojiShortcut, setCustomEmojiShortcut] = useState('');
-  const [customEmojiFile, setCustomEmojiFile] = useState<File | null>(null);
-  const [uploadingCustomEmoji, setUploadingCustomEmoji] = useState(false);
   const [memberSearchQuery, setMemberSearchQuery] = useState('');
   const [selectedThreadMsg, setSelectedThreadMsg] = useState<any | null>(null); // For composing a reply
   const [activeThreadMsg, setActiveThreadMsg] = useState<any | null>(null); // For viewing a thread
@@ -398,8 +404,9 @@ const RoomChatPage: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  const { rooms, onOpenCreateModal } = useOutletContext<{ 
+  const { rooms, fetchRooms, onOpenCreateModal } = useOutletContext<{ 
     rooms: RoomDetails[]; 
+    fetchRooms?: () => Promise<void>;
     onOpenCreateModal: () => void;
   }>() as any;
 
@@ -410,6 +417,7 @@ const RoomChatPage: React.FC = () => {
     const initRoom = async () => {
       try {
         setLoadingRoom(true);
+        setRoomLoadError(null);
         const res = await api.get(`/api/rooms/${roomId}`);
         setRoom(res.data);
         
@@ -421,8 +429,13 @@ const RoomChatPage: React.FC = () => {
           // We can't guarantee `inCall` state is fresh here if it changes in another effect,
           // but we can just call startCall which should handle it.
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error('Failed to initialize room page', err);
+        setRoom(null);
+        setRoomLoadError({
+          status: err?.response?.status,
+          message: err?.response?.data?.message || 'Unable to load this room.',
+        });
       } finally {
         setLoadingRoom(false);
       }
@@ -855,31 +868,6 @@ const RoomChatPage: React.FC = () => {
     }
   };
 
-  const handleCreateCustomEmoji = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const shortcut = customEmojiShortcut.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase();
-    if (!shortcut || !customEmojiFile) {
-      addToast('Provide a shortcut name (letters/numbers/underscore) and an image file.', 'error');
-      return;
-    }
-    setUploadingCustomEmoji(true);
-    try {
-      const { emojiService } = await import('../services/emojiService');
-      await emojiService.createEmoji(shortcut, customEmojiFile);
-      const emojis = await emojiService.getAllEmojis();
-      setCustomEmojis(emojis);
-      setInputText((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}:${shortcut}: `);
-      setShowCustomEmojiModal(false);
-      setCustomEmojiShortcut('');
-      setCustomEmojiFile(null);
-      addToast(`Custom emoji :${shortcut}: uploaded!`, 'success');
-    } catch (err: any) {
-      addToast(err.response?.data || 'Failed to upload custom emoji', 'error');
-    } finally {
-      setUploadingCustomEmoji(false);
-    }
-  };
-
   const memberList: Member[] = (room?.members || []).map((userId) => {
     const presence = presenceUsers[userId];
     return {
@@ -955,6 +943,57 @@ const RoomChatPage: React.FC = () => {
         <div className="space-y-4">
           <div className="w-10 h-10 border-4 border-[#7c3aed] border-t-transparent rounded-full animate-spin mx-auto shrink-0 aspect-square"></div>
           <p className="text-sm text-[#94a3b8]">Loading workspace chat...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (roomLoadError) {
+    return (
+      <div className="h-full flex items-center justify-center bg-[#0f111a] text-white p-6">
+        <div className="max-w-md w-full bg-[#151723] border border-white/10 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+          <div className="w-12 h-12 mx-auto rounded-full bg-[#8b5cf6]/15 border border-[#8b5cf6]/30 flex items-center justify-center text-[#a78bfa]">
+            <i className="fa-solid fa-door-open text-lg"></i>
+          </div>
+          <h2 className="text-lg font-bold">
+            {roomLoadError.status === 403 ? 'Join This Room to View Chat' : 'Room Unavailable'}
+          </h2>
+          <p className="text-sm text-gray-400">{roomLoadError.message}</p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            {roomLoadError.status === 403 && roomId && (
+              <button
+                type="button"
+                disabled={joiningFromError}
+                onClick={async () => {
+                  try {
+                    setJoiningFromError(true);
+                    await api.post(`/api/rooms/${roomId}/join`);
+                    if (fetchRooms) await fetchRooms();
+                    const res = await api.get(`/api/rooms/${roomId}`);
+                    setRoom(res.data);
+                    setRoomLoadError(null);
+                    joinRoom(roomId);
+                    loadMessages(roomId);
+                    addToast('Joined room!', 'success');
+                  } catch (joinErr: any) {
+                    addToast(joinErr?.response?.data?.message || 'Failed to join room', 'error');
+                  } finally {
+                    setJoiningFromError(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-[#8b5cf6] hover:bg-[#7c3aed] text-sm font-semibold text-white transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {joiningFromError ? 'Joining...' : 'Join Room'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate('/rooms')}
+              className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-semibold text-gray-200 transition-colors cursor-pointer"
+            >
+              Browse Rooms
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -2315,169 +2354,14 @@ const RoomChatPage: React.FC = () => {
                   </button>
 
                   {showEmojiPicker && (
-                    <div className="absolute bottom-12 left-0 w-80 bg-[#1f2233] border border-white/10 rounded-2xl shadow-2xl z-50 overflow-hidden flex flex-col h-96 animate-scale-in">
-                      {/* Search Bar */}
-                      <div className="p-2 bg-[#151723] border-b border-white/5 shrink-0">
-                        <input
-                          type="text"
-                          value={emojiSearchQuery}
-                          onChange={(e) => setEmojiSearchQuery(e.target.value)}
-                          placeholder="Search emojis or :custom:..."
-                          className="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-text-muted outline-none focus:border-[#8b5cf6]"
-                        />
-                      </div>
-                      {/* Header: Category Tabs */}
-                      <div className="flex bg-[#151723] border-b border-white/5 px-1.5 py-1 justify-between shrink-0 overflow-x-auto">
-                        {emojiCategories.map((cat, idx) => (
-                          <button 
-                            key={idx}
-                            type="button"
-                            onClick={() => { setSelectedEmojiCategory(idx); setEmojiSearchQuery(''); }}
-                            className={`w-7 h-7 flex items-center justify-center rounded-lg text-base hover:bg-white/5 transition-colors cursor-pointer shrink-0 ${selectedEmojiCategory === idx && !emojiSearchQuery ? 'bg-white/10 text-white' : 'text-text-muted'}`}
-                            title={cat.name}
-                            style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }}
-                          >
-                            {cat.icon}
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() => { setSelectedEmojiCategory(emojiCategories.length); setEmojiSearchQuery(''); }}
-                          className={`w-7 h-7 flex items-center justify-center rounded-lg text-sm hover:bg-white/5 transition-colors cursor-pointer shrink-0 ${selectedEmojiCategory === emojiCategories.length && !emojiSearchQuery ? 'bg-[#8b5cf6]/30 text-[#a78bfa]' : 'text-text-muted'}`}
-                          title="Server Custom Emojis"
-                        >
-                          <i className="fa-solid fa-wand-magic-sparkles text-xs"></i>
-                        </button>
-                      </div>
-                      {/* Body: Emojis Grid */}
-                      <div className="flex-1 overflow-y-auto p-3 scrollbar-thin text-left">
-                        {emojiSearchQuery.trim() ? (
-                          <>
-                            <h4 className="text-[11px] font-semibold text-[#a78bfa] uppercase tracking-wider mb-2 select-none">
-                              Search Results
-                            </h4>
-                            {(() => {
-                              const q = emojiSearchQuery.trim().toLowerCase().replace(/^:|:$/g, '');
-                              const matchingCustom = customEmojis.filter((ce) => ce.shortcut.toLowerCase().includes(q));
-                              const matchingStandard = Array.from(
-                                new Set(
-                                  emojiCategories.flatMap((cat) =>
-                                    cat.emojis.filter(
-                                      (emoji) =>
-                                        emoji.includes(q) ||
-                                        cat.name.toLowerCase().includes(q) ||
-                                        (EMOJI_KEYWORDS[emoji] || '').toLowerCase().includes(q)
-                                    )
-                                  )
-                                )
-                              ).slice(0, 70);
-
-                              if (matchingCustom.length === 0 && matchingStandard.length === 0) {
-                                return (
-                                  <div className="text-xs text-text-muted py-6 text-center">
-                                    No matching emojis for "{emojiSearchQuery.trim()}"
-                                  </div>
-                                );
-                              }
-                              return (
-                                <>
-                                  {matchingCustom.length > 0 && (
-                                    <div className="grid grid-cols-7 gap-1 mb-3">
-                                      {matchingCustom.map((ce) => {
-                                        const fileId = ce.imageUrl?.split('/').pop() || '';
-                                        return (
-                                          <button
-                                            key={ce.id}
-                                            type="button"
-                                            onClick={() => setInputText((prev) => `${prev}:${ce.shortcut}: `)}
-                                            className="w-8 h-8 flex items-center justify-center hover:bg-white/10 rounded-lg transition-all cursor-pointer"
-                                            title={`:${ce.shortcut}:`}
-                                          >
-                                            <img src={fileId ? fileService.getFileUrl(fileId) : ce.imageUrl} alt={ce.shortcut} className="w-6 h-6 object-contain" />
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  )}
-                                  <div className="grid grid-cols-7 gap-1">
-                                    {matchingStandard.map((emoji, idx) => (
-                                      <button
-                                        key={idx}
-                                        type="button"
-                                        onClick={() => setInputText((prev) => prev + emoji)}
-                                        className="w-8 h-8 flex items-center justify-center text-xl hover:bg-white/10 rounded-lg active:scale-90 transition-all cursor-pointer"
-                                        title={EMOJI_KEYWORDS[emoji] || emoji}
-                                        style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }}
-                                      >
-                                        {emoji}
-                                      </button>
-                                    ))}
-                                  </div>
-                                </>
-                              );
-                            })()}
-                          </>
-                        ) : selectedEmojiCategory === emojiCategories.length ? (
-                          <>
-                            <div className="flex items-center justify-between mb-2">
-                              <h4 className="text-[11px] font-semibold text-[#a78bfa] uppercase tracking-wider select-none">
-                                Server Custom Emojis ({customEmojis.length})
-                              </h4>
-                              <button
-                                type="button"
-                                onClick={() => { setShowEmojiPicker(false); setShowCustomEmojiModal(true); }}
-                                className="text-[11px] text-[#a78bfa] hover:underline cursor-pointer"
-                              >
-                                + Upload
-                              </button>
-                            </div>
-                            {customEmojis.length === 0 ? (
-                              <div className="text-xs text-text-muted py-6 text-center">
-                                No custom emojis yet. Click <strong>+ Upload</strong> to add one!
-                              </div>
-                            ) : (
-                              <div className="grid grid-cols-7 gap-1">
-                                {customEmojis.map((ce) => {
-                                  const fileId = ce.imageUrl?.split('/').pop() || '';
-                                  return (
-                                    <button
-                                      key={ce.id}
-                                      type="button"
-                                      onClick={() => setInputText((prev) => `${prev}:${ce.shortcut}: `)}
-                                      className="w-8 h-8 flex items-center justify-center hover:bg-white/10 rounded-lg active:scale-90 transition-all cursor-pointer"
-                                      title={`:${ce.shortcut}:`}
-                                    >
-                                      <img src={fileId ? fileService.getFileUrl(fileId) : ce.imageUrl} alt={ce.shortcut} className="w-6 h-6 object-contain" />
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </>
-                        ) : (
-                          <>
-                            <h4 className="text-[11px] font-semibold text-[#a78bfa] uppercase tracking-wider mb-2 select-none">
-                              {emojiCategories[selectedEmojiCategory].name}
-                            </h4>
-                            <div className="grid grid-cols-7 gap-1">
-                              {emojiCategories[selectedEmojiCategory].emojis.map((emoji, idx) => (
-                                <button 
-                                  key={idx}
-                                  type="button"
-                                  onClick={() => {
-                                    setInputText(prev => prev + emoji);
-                                  }}
-                                  className="w-8 h-8 flex items-center justify-center text-xl hover:bg-white/10 rounded-lg active:scale-90 transition-all cursor-pointer"
-                                  style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }}
-                                >
-                                  {emoji}
-                                </button>
-                              ))}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    </div>
+                    <EmojiPickerPopover
+                      customEmojis={customEmojis}
+                      onInsertEmoji={(val) => setInputText((prev) => prev + val)}
+                      onOpenUploadModal={() => {
+                        setShowEmojiPicker(false);
+                        setShowCustomEmojiModal(true);
+                      }}
+                    />
                   )}
                 </div>
                 <button 
@@ -2619,7 +2503,8 @@ const RoomChatPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button 
                   onClick={() => {
-                    navigator.clipboard.writeText(`https://syncstream.dev/invite/room-${roomId}`);
+                    if (!roomId) return;
+                    navigator.clipboard.writeText(`${window.location.origin}/invite/${roomId}`);
                     addToast("Invite link copied to clipboard!", 'success');
                   }}
                   className="flex items-center gap-1.5 text-xs text-brand-300 bg-brand-900/30 hover:bg-brand-900/50 border border-brand-800/50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
@@ -2744,56 +2629,14 @@ const RoomChatPage: React.FC = () => {
         </button>
       </footer>
 
-      {showCustomEmojiModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowCustomEmojiModal(false)} />
-          <div className="relative bg-[#151723] border border-white/10 rounded-2xl shadow-2xl w-full max-w-md p-6 animate-scale-in">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <i className="fa-solid fa-face-grin-stars text-[#a78bfa]"></i>
-                Upload Custom Emoji
-              </h3>
-              <button type="button" onClick={() => setShowCustomEmojiModal(false)} className="text-text-muted hover:text-white cursor-pointer">
-                ✕
-              </button>
-            </div>
-            <form onSubmit={handleCreateCustomEmoji} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#a78bfa] uppercase mb-1.5">Shortcut Name</label>
-                <input
-                  type="text"
-                  value={customEmojiShortcut}
-                  onChange={(e) => setCustomEmojiShortcut(e.target.value)}
-                  placeholder="e.g. party_parrot"
-                  required
-                  className="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-text-muted outline-none focus:border-[#8b5cf6]"
-                />
-                <p className="text-[11px] text-text-muted mt-1">Use in chat as <code>:{customEmojiShortcut || 'shortcut'}:</code></p>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#a78bfa] uppercase mb-1.5">Emoji Image</label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setCustomEmojiFile(e.target.files?.[0] || null)}
-                  required
-                  className="w-full text-xs text-gray-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-[#8b5cf6]/20 file:text-[#a78bfa] hover:file:bg-[#8b5cf6]/30 cursor-pointer"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowCustomEmojiModal(false)} className="px-4 py-2 text-xs text-text-muted hover:text-white cursor-pointer">Cancel</button>
-                <button
-                  type="submit"
-                  disabled={uploadingCustomEmoji || !customEmojiShortcut.trim() || !customEmojiFile}
-                  className="px-5 py-2 rounded-xl bg-[#8b5cf6] hover:bg-[#7c3aed] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                >
-                  {uploadingCustomEmoji ? 'Uploading...' : 'Upload Emoji'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <CustomEmojiModal
+        isOpen={showCustomEmojiModal}
+        onClose={() => setShowCustomEmojiModal(false)}
+        onUploaded={(shortcut, emojis) => {
+          setCustomEmojis(emojis);
+          setInputText((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}:${shortcut}: `);
+        }}
+      />
 
       {showRoomDetails && (
         <Suspense fallback={null}>
@@ -2817,147 +2660,6 @@ const RoomChatPage: React.FC = () => {
     </div>
   );
 };
-
-const EMOJI_KEYWORDS: Record<string, string> = {
-  '😀': 'grinning smile happy',
-  '😃': 'smile happy joy',
-  '😄': 'smile laugh happy',
-  '😁': 'grin happy teeth',
-  '😆': 'laugh lol happy',
-  '😅': 'sweat smile nervous laugh',
-  '😂': 'joy laugh tears lol funny',
-  '🤣': 'rofl laugh funny floor',
-  '😊': 'blush smile cute happy',
-  '😇': 'angel halo innocent',
-  '🙂': 'slight smile calm',
-  '😉': 'wink flirt',
-  '😍': 'heart eyes love crush',
-  '🥰': 'love hearts adore warm',
-  '😘': 'kiss love heart',
-  '😎': 'cool sunglasses chill',
-  '🤓': 'nerd glasses geek',
-  '🤩': 'star struck amazed excited',
-  '🥳': 'party celebrate birthday hat',
-  '🥺': 'pleading puppy eyes',
-  '😢': 'cry sad tear',
-  '😭': 'sob cry sad',
-  '😡': 'angry mad rage',
-  '🤯': 'mind blown explode',
-  '😱': 'scream shock scared',
-  '🤗': 'hug warm',
-  '🤔': 'think hmm wonder',
-  '😴': 'sleep tired zzz',
-  '😈': 'devil purple evil',
-  '👻': 'ghost halloween spooky',
-  '💀': 'skull dead rip',
-  '👽': 'alien ufo',
-  '🤖': 'robot bot ai syncbot',
-  '👋': 'wave hello hi bye',
-  '👌': 'ok okay perfect',
-  '✌️': 'peace victory v',
-  '🤞': 'fingers crossed luck',
-  '👍': 'thumbs up yes approve like',
-  '👎': 'thumbs down no dislike',
-  '👏': 'clap applause congrats',
-  '🙌': 'raise hands celebrate praise',
-  '🤝': 'handshake deal agree',
-  '🙏': 'pray thanks please hope',
-  '💪': 'muscle strong flex',
-  '👀': 'eyes look watch',
-  '🐶': 'dog puppy pet',
-  '🐱': 'cat kitty pet',
-  '🐼': 'panda bear',
-  '🦁': 'lion king',
-  '🐸': 'frog pepe',
-  '🦄': 'unicorn magic',
-  '🚀': 'rocket launch space ship fast',
-  '🍕': 'pizza food slice',
-  '🍔': 'burger food',
-  '☕': 'coffee cafe tea mug',
-  '🎂': 'cake birthday party',
-  '🍻': 'beer cheers party drink',
-  '🥂': 'champagne toast cheers party celebrate',
-  '⚽': 'soccer football ball sport',
-  '🏀': 'basketball ball sport',
-  '🏆': 'trophy win winner champion award',
-  '🥇': 'gold medal first win',
-  '🎯': 'target bullseye goal',
-  '🎲': 'dice game roll luck',
-  '🎮': 'game controller gaming play',
-  '🎨': 'art paint draw palette',
-  '🎤': 'mic microphone sing voice',
-  '🎧': 'headphones music audio',
-  '💡': 'idea light bulb bright',
-  '📱': 'phone mobile device',
-  '💻': 'laptop computer code',
-  '🔍': 'search find zoom',
-  '🔒': 'lock secure private',
-  '🔑': 'key unlock',
-  '🎁': 'gift present birthday party',
-  '🎈': 'balloon party celebrate',
-  '🪄': 'magic wand',
-  '🎊': 'confetti party celebrate',
-  '🎉': 'party tada confetti celebrate',
-  '❤️': 'red heart love like',
-  '🧡': 'orange heart love',
-  '💛': 'yellow heart love',
-  '💚': 'green heart love',
-  '💙': 'blue heart love',
-  '💜': 'purple heart love syncstream',
-  '🖤': 'black heart',
-  '🤍': 'white heart',
-  '💔': 'broken heart sad',
-  '💖': 'sparkling heart love',
-  '✨': 'sparkles stars magic shine',
-  '🔥': 'fire hot lit flame',
-  '💯': '100 hundred perfect score',
-  '✅': 'check done yes ok',
-  '🇮🇳': 'india flag',
-  '🇺🇸': 'usa america flag',
-};
-
-const emojiCategories = [
-  {
-    name: 'Smileys & Emotion',
-    icon: '😀',
-    emojis: ['😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '😇', '🙂', '🙃', '😉', '😌', '😍', '🥰', '😘', '😗', '😙', '😚', '😋', '😛', '😝', '😜', '🤪', '🤨', '🧐', '🤓', '😎', '🥸', '🤩', '🥳', '😏', '😒', '😞', '😔', '😟', '😕', '🙁', '☹️', '😣', '😖', '😫', '😩', '🥺', '😢', '😭', '😤', '😠', '😡', '🤬', '🤯', '😳', '🥵', '🥶', '😱', '😨', '😰', '😥', '😓', '🤗', '🤔', '🫣', '🤭', '🫢', '🤫', '🤥', '😶', '😶‍🌫️', '😐', '😑', '😬', '🫠', '🙄', '😯', '😦', '😧', '😮', '😲', '🥱', '😴', '🤤', '😪', '😵', '😵‍💫', '🤐', '🥴', '🤢', '🤮', '🤧', '😷', '🤒', '🤕', '🤑', '🤠', '😈', '👿', '👹', '👺', '🤡', '💩', '👻', '💀', '☠️', '👽', '👾', '🤖', '🎃', '😺', '😸', '😹', '😻', '😼', '😽', '🙀', '😿', '😾']
-  },
-  {
-    name: 'People & Body',
-    icon: '👋',
-    emojis: ['👋', '🤚', '🖐️', '✋', '🖖', '👌', '🤌', '🤏', '✌️', '🤞', '🫰', '🤟', '🤘', '🤙', '👈', '👉', '👆', '🖕', '👇', '☝️', '👍', '👎', '✊', '👊', '🤛', '🤜', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '✍️', '💅', '🤳', '💪', '🦾', '🦿', '🦵', '🦶', '👂', '🦻', '👃', '🧠', '🫀', '🫁', '🦷', '🦴', '👀', '👁️', '👅', '👄', '💋', '🩸']
-  },
-  {
-    name: 'Animals & Nature',
-    icon: '🐱',
-    emojis: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐽', '🐸', '🐵', '🙈', '🙉', '🙊', '🐒', '🐔', '🐧', '🐦', '🐤', '🐣', '🐥', '🦆', '🦅', '🦉', '🦤', '🪶', '🦩', '🦚', '🦜', '🐊', '🐢', '🦎', '🐍', '🐲', '🐉', '🦕', '🦖', '🐳', '🐋', '🐬', '🦭', '🐟', '🐠', '🐡', '🦈', '🐙', '🐚', '🪸', '🐌', '🦋', '🐛', '🐜', '🐝', '🪲', '🐞', '🦗', '🕷️', '🕸️', '🦂', '🦟', '🪰', '🪱', '🦠', '💐', '🌸', '💮', '🏵️', '🌹', '🥀', '🌺', '🌻', '🌼', '🌷', '🌱', '🪴', '🌲', '🌳', '🌴', '🌵', '🌾', '🌿', '🍀', '🍁', '🍂', '🍃']
-  },
-  {
-    name: 'Food & Drink',
-    icon: '🍔',
-    emojis: ['🍇', '🍈', '🍉', '🍊', '🍋', '🍌', '🍍', '🥭', '🍎', '🍏', '🍐', '🍑', '🍒', '🍓', '🫐', '🥝', '🍅', '🫒', '🥥', '🥑', '🍆', '🥔', '🥕', '🌽', '🌶️', '🫑', '🥒', '🥬', '🥦', '🧄', '🧅', '🍄', '🥜', '🫘', '🌰', '🍞', '🥐', '🥖', '🫓', '🥨', '🥯', '🥞', '🧇', '🧀', '🍖', '🍗', '🥩', '🥓', '🍔', '🍟', '🍕', '🌭', '🥪', '🌮', '🌯', '🫔', '🥙', '🧆', '🥚', '🍳', '🥘', '🍲', '🫕', '🥣', '🥗', '🍿', '🧈', '🧄', '🧂', '🥫', '🍱', '🍘', '🍙', '🍚', '🍛', '🍜', '🍝', '🍠', '🍢', '🍣', '🍤', '🍥', '🦪', '🍡', '🥟', '🥠', '🥡', '🍦', '🍧', '🍨', '🍩', '🍪', '🎂', '🍰', '🧁', '🥧', '🍫', '🍬', '🍭', '🍮', '🍯', '🍼', '🥛', '☕', '🫖', '🍵', '🍶', '🍾', '🍷', '🍸', '🍹', '🍺', '🍻', '🥂', '🥃', '🥤', '🧋', '🧃', '🧉', '🧊']
-  },
-  {
-    name: 'Travel & Places',
-    icon: '🚗',
-    emojis: ['🚗', '🚕', '🚙', '🚌', '🚎', '🏎️', '🚓', '🚑', '🚒', '🚐', '🛻', '🚚', '🚛', '🚜', '🛵', '🏍️', '🛺', '🚲', '🛴', '🛹', '🛼', '🚨', '🚔', '🚍', '🚘', '🚖', '🚡', '🚠', '🚟', '🚃', '🚋', '🚂', '🚆', '🚇', '🚊', '🚉', '🚁', '🛩️', '✈️', '🛫', '🛬', '🚀', '🛸', '🛰️', '⛵', '🛥️', '🚤', '🚢', '⚓', '🛟', '🚧', '⛽', '🏣', '🏤', '🏥', '🏦', '🏨', '🏪', '🏫', '🏬', '🏭', '🏰', '🏯', '🏟️', '🗽', '🗼', '⛲', '⛺', '🌁', '🌃', '🌄', '🌅', '🌆', '🌇', '🌉', '🎠', '🎡', '🎢']
-  },
-  {
-    name: 'Activities & Events',
-    icon: '⚽',
-    emojis: ['⚽', '🏀', '🏈', '⚾', '🥎', '🎾', '🏐', '🏉', '🥏', '🎱', '🪀', '🏓', '🏒', '🏑', '🥍', '🏏', '🪃', '🥅', '⛳', '🪁', '🏹', '🎣', '🤿', '🥊', '🥋', '🎽', '🛹', '🛼', '🛷', '🥌', '🎿', '⛷️', '🏂', '🏋️', '🤺', '🤼', '🤸', '⛹️', '🤾', '🧗', '🧘', '🚴', '🚵', '🏊', '🤽', '🚣', '🏄', '🏇', '🏆', '🥇', '🥈', '🥉', '🏅', '🎖️', '🎫', '🎟️', '🎪', '🎭', '🎨', '🎬', '🎤', '🎧', '🎼', '🎹', '🥁', '🎷', '🎺', '🎸', '🪕', '🎻', '🎲', '♟️', '🎯', '🎳', '🎮', '🎰', '🧩']
-  },
-  {
-    name: 'Objects & Devices',
-    icon: '💡',
-    emojis: ['⌚', '📱', '💻', '⌨️', '🖱️', '🖨️', '📺', '📷', '📹', '📼', '🔍', '🔎', '💡', '🔦', '🏮', '🪔', '📔', '📕', '📖', '📗', '📘', '📙', '📚', '📓', '📒', '📃', '📜', '📄', '📰', '📊', '📋', '📌', '📍', '📎', '📏', '📐', '✂️', '🗃️', '🗑️', '🔒', '🔓', '🔏', '🔐', '🔑', '🗝️', '🔨', '🪓', '⛏️', '🛠️', '🛡️', '🪚', '🔧', '🔩', '⚙️', '⚖️', '🔗', '⛓️', '🪝', '🧰', '🧲', '🪜', '🔬', '🔭', '📡', '💉', '💊', '🩹', '🪒', '🧴', '🧻', '🧼', '🧽', '🪠', '🧹', '🧺', '🚪', '🪞', '🪟', '🪑', '🛋️', '🛏️', '🧸', '🖼️', '🛍️', '🎁', '🎈', '🎏', '🎀', '🪄', '🪅', '🎊', '🎉']
-  },
-  {
-    name: 'Symbols & Flags',
-    icon: '🔣',
-    emojis: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝', '💟', '☮️', '✝️', '☪️', '🕉️', '☸️', '✡️', '☯️', '☦️', '🛐', '⛎', '♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓', '🆔', '📴', '📳', '🏁', '🚩', '🎌', '🏴', '🏳️', '🏳️‍🌈', '🏳️‍⚧️', '🇺🇸', '🇬🇧', '🇨🇦', '🇪🇺', '🇯🇵', '🇩🇪', '🇫🇷', '🇮🇹', '🇮🇳', '🇨🇳']
-  }
-];
 
 export default RoomChatPage;
 

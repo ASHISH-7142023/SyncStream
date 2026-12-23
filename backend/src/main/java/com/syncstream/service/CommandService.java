@@ -6,7 +6,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executors;
@@ -19,7 +21,7 @@ import java.util.regex.Pattern;
 @Slf4j
 public class CommandService {
 
-    @Value("${app.giphy.api-key:dc6zaTOxFJmzC}")
+    @Value("${app.giphy.api-key:}")
     private String giphyApiKey;
 
     @Autowired
@@ -46,11 +48,21 @@ public class CommandService {
     }
 
     private Optional<String> handleGif(String query) {
-        if (query.isEmpty()) return Optional.empty();
+        if (query == null || query.isBlank()) return Optional.empty();
+        if (giphyApiKey == null || giphyApiKey.isBlank()) {
+            log.warn("Giphy API key is not configured; /gif command skipped");
+            return Optional.empty();
+        }
 
         try {
-            String url = "https://api.giphy.com/v1/gifs/search?api_key=" + giphyApiKey + "&q=" + query + "&limit=1";
-            Map<String, Object> response = restTemplate.getForObject(url, Map.class);
+            URI uri = UriComponentsBuilder.fromHttpUrl("https://api.giphy.com/v1/gifs/search")
+                    .queryParam("api_key", giphyApiKey)
+                    .queryParam("q", query)
+                    .queryParam("limit", 1)
+                    .encode()
+                    .build()
+                    .toUri();
+            Map<String, Object> response = restTemplate.getForObject(uri, Map.class);
             
             if (response != null && response.containsKey("data")) {
                 java.util.List<Map<String, Object>> data = (java.util.List<Map<String, Object>>) response.get("data");

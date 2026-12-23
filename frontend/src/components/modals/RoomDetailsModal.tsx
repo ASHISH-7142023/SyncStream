@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../ui/Modal';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 
 interface Webhook {
   id: string;
@@ -29,6 +30,7 @@ interface RoomDetailsModalProps {
  * Settings panel for a specific room (roles, invites, danger zone).
  */
 const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, room, memberCount }) => {
+  const { addToast } = useToast();
   const [activeTab, setActiveTab] = useState<'overview' | 'roles' | 'webhooks' | 'members'>('overview');
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [loadingWebhooks, setLoadingWebhooks] = useState(false);
@@ -80,7 +82,7 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
       window.location.reload();
     } catch (err) {
       console.error(err);
-      alert('Failed to assign role: ' + (err as any).response?.data?.message || 'Unknown error');
+      addToast('Failed to assign role: ' + ((err as any).response?.data?.message || 'Unknown error'), 'error');
     }
   };
 
@@ -92,7 +94,7 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
       window.location.reload();
     } catch (err) {
       console.error(err);
-      alert('Failed to kick user: ' + (err as any).response?.data?.message || 'Unknown error');
+      addToast('Failed to kick user: ' + ((err as any).response?.data?.message || 'Unknown error'), 'error');
     }
   };
 
@@ -104,7 +106,7 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
       window.location.reload();
     } catch (err) {
       console.error(err);
-      alert('Failed to ban user: ' + (err as any).response?.data?.message || 'Unknown error');
+      addToast('Failed to ban user: ' + ((err as any).response?.data?.message || 'Unknown error'), 'error');
     }
   };
 

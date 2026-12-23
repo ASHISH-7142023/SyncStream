@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
@@ -13,6 +13,8 @@ import { useHealthCheck } from '../hooks/useHealthCheck';
 const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTarget = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
   const { addToast } = useToast();
   const isBackendOnline = useHealthCheck(15000);
 
@@ -34,7 +36,8 @@ const LoginPage: React.FC = () => {
     setSubmitting(true);
     try {
       await login(email, password);
-      navigate('/dashboard');
+      const nextUrl = redirectTarget ? `${redirectTarget.pathname}${redirectTarget.search || ''}` : '/dashboard';
+      navigate(nextUrl, { replace: Boolean(redirectTarget) });
     } catch (error: any) {
       console.error(error);
       let finalErrorMsg = 'Login failed. Please check your credentials.';
@@ -426,7 +429,7 @@ const LoginPage: React.FC = () => {
 
           <div className="mt-6 text-center">
             <p className="text-sm text-[#94a3b8]">
-              Don't have an account? <Link to="/register" className="font-medium text-[#818cf8] hover:text-[#a78bfa] transition-colors">Sign up</Link>
+              Don't have an account? <Link to="/register" state={location.state} className="font-medium text-[#818cf8] hover:text-[#a78bfa] transition-colors">Sign up</Link>
             </p>
           </div>
         </div>

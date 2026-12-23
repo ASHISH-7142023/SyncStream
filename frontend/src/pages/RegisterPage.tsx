@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
@@ -15,6 +15,8 @@ import { useHealthCheck } from '../hooks/useHealthCheck';
 const RegisterPage: React.FC = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTarget = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
   const isBackendOnline = useHealthCheck(15000);
 
   const [displayName, setDisplayName] = useState('');
@@ -69,8 +71,8 @@ const RegisterPage: React.FC = () => {
       const defaultAvatar = avatars[Math.floor(Math.random() * avatars.length)].emoji;
       
       await register(username, email, displayName, password, gender, defaultAvatar);
-      // Automatically redirect to login or dashboard
-      navigate('/dashboard');
+      const nextUrl = redirectTarget ? `${redirectTarget.pathname}${redirectTarget.search || ''}` : '/dashboard';
+      navigate(nextUrl, { replace: Boolean(redirectTarget) });
     } catch (error: any) {
       console.error(error);
       let finalErrorMsg = 'Registration failed. Please check inputs.';
@@ -563,7 +565,7 @@ const RegisterPage: React.FC = () => {
               </button>
 
               <div className="text-center text-[10px] text-zinc-500 mt-4 leading-normal">
-                By creating an account, you agree to our <a onClick={(e) => { e.preventDefault(); alert("SyncStream Terms of Service: By registering, you agree to respect our code of conduct and service quotas."); }} className="text-zinc-400 hover:underline cursor-pointer" href="#terms">Terms of Service</a><br />and <a onClick={(e) => { e.preventDefault(); alert("SyncStream Privacy Policy: We secure your email and profile configurations natively using JWT and encrypted MongoDB clusters."); }} className="text-zinc-400 hover:underline cursor-pointer" href="#privacy">Privacy Policy</a>.
+                By creating an account, you agree to our <a onClick={(e) => { e.preventDefault(); addToast("SyncStream Terms of Service: By registering, you agree to respect our code of conduct and service quotas.", "info"); }} className="text-zinc-400 hover:underline cursor-pointer" href="#terms">Terms of Service</a><br />and <a onClick={(e) => { e.preventDefault(); addToast("SyncStream Privacy Policy: We secure your email and profile configurations natively using JWT and encrypted MongoDB clusters.", "info"); }} className="text-zinc-400 hover:underline cursor-pointer" href="#privacy">Privacy Policy</a>.
               </div>
             </form>
           </div>

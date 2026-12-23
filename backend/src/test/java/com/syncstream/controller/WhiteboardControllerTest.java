@@ -14,12 +14,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -33,11 +41,17 @@ public class WhiteboardControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private WhiteboardController whiteboardController;
+
     @MockBean
     private SimpMessagingTemplate messagingTemplate;
 
     @MockBean
     private WhiteboardSessionRepository whiteboardSessionRepository;
+
+    @MockBean
+    private MongoTemplate mongoTemplate;
 
     @MockBean
     private RoomService roomService;
@@ -78,5 +92,25 @@ public class WhiteboardControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].type").value("DRAW"))
                 .andExpect(jsonPath("$[0].color").value("#ffffff"));
+    }
+
+    @Test
+    void handleWhiteboardAction_usesAtomicUpsertForMembers() {
+        User member = User.builder().id("user-1").username("ashish").build();
+        WhiteboardAction stroke = new WhiteboardAction();
+        stroke.setType("DRAW");
+        stroke.setColor("#a78bfa");
+
+        when(userRepository.findByUsername("ashish")).thenReturn(Optional.of(member));
+        when(roomService.isMember("room-1", "user-1")).thenReturn(true);
+
+        whiteboardController.handleWhiteboardAction(
+                "room-1",
+                stroke,
+                new UsernamePasswordAuthenticationToken("ashish", null));
+
+        verify(messagingTemplate).convertAndSend("/topic/room.room-1.whiteboard", stroke);
+        verify(mongoTemplate).upsert(any(Query.class), any(Update.class), eq(WhiteboardSession.class));
+        verify(whiteboardSessionRepository, never()).save(any());
     }
 }

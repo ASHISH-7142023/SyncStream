@@ -7,6 +7,10 @@ import com.syncstream.repository.UserRepository;
 import com.syncstream.repository.WhiteboardSessionRepository;
 import com.syncstream.service.RoomService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
@@ -27,11 +31,16 @@ import java.util.Optional;
 @RequestMapping("/api/rooms/{roomId}/whiteboard")
 public class WhiteboardController {
 
+    private static final int MAX_STORED_STROKES = 4000;
+
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
 
     @Autowired
     private WhiteboardSessionRepository whiteboardSessionRepository;
+
+    @Autowired
+    private MongoTemplate mongoTemplate;
 
     @Autowired
     private RoomService roomService;
@@ -62,7 +71,7 @@ public class WhiteboardController {
             @DestinationVariable String roomId,
             WhiteboardAction action,
             Principal principal) {
-        if (principal == null || principal.getName() == null) {
+        if (action == null || principal == null || principal.getName() == null) {
             return;
         }
         User user = userRepository.findByUsername(principal.getName()).orElse(null);
@@ -73,22 +82,19 @@ public class WhiteboardController {
         // Broadcast the action immediately to clients
         messagingTemplate.convertAndSend("/topic/room." + roomId + ".whiteboard", action);
 
-        // Update the session in DB
-        WhiteboardSession session = whiteboardSessionRepository.findByRoomId(roomId)
-                .orElse(WhiteboardSession.builder().roomId(roomId).strokes(new ArrayList<>()).build());
-
+        // Persist strokes atomically so concurrent drawers do not overwrite each other
+        Query query = Query.query(Criteria.where("roomId").is(roomId));
+        Update update;
         if ("CLEAR".equals(action.getType())) {
-            session.getStrokes().clear();
+            update = new Update()
+                    .setOnInsert("roomId", roomId)
+                    .set("strokes", new ArrayList<>());
         } else {
-            session.getStrokes().add(action);
+            update = new Update()
+                    .setOnInsert("roomId", roomId)
+                    .push("strokes").slice(-MAX_STORED_STROKES).each(action);
         }
 
-        // Limit the size to prevent massive documents (optional, but good practice for this demo)
-        if (session.getStrokes().size() > 5000) {
-            // Keep last 4000
-            session.setStrokes(new ArrayList<>(session.getStrokes().subList(1000, session.getStrokes().size())));
-        }
-
-        whiteboardSessionRepository.save(session);
+        mongoTemplate.upsert(query, update, WhiteboardSession.class);
     }
 }

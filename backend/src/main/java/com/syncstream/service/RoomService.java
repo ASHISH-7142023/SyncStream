@@ -116,6 +116,10 @@ public class RoomService {
     public Room joinRoom(String roomId, String userId) {
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new IllegalArgumentException("Room not found"));
+
+        if (room.isDirectMessage()) {
+            throw new SecurityException("Cannot join a direct message room");
+        }
         
         if (room.getBannedUsers().contains(userId)) {
             throw new SecurityException("You are banned from this room");
