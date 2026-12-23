@@ -52,6 +52,8 @@ public class RoomController {
                 .bannedUsers(room.getBannedUsers())
                 .createdAt(room.getCreatedAt())
                 .userRoles(room.getMemberRoles())
+                .memberRoles(room.getMemberRoles())
+                .customRoles(room.getCustomRoles())
                 .build();
                 
         if (room.isDirectMessage() && room.getMembers() != null) {
@@ -320,17 +322,27 @@ public class RoomController {
             @PathVariable String messageId,
             @RequestBody Map<String, Boolean> body,
             @AuthenticationPrincipal User user) {
-        
-        if (!roomService.isMember(roomId, user.getId())) {
+        Room room = roomService.getRoomById(roomId).orElse(null);
+        if (room == null) {
+            return ResponseEntity.notFound().build();
+        }
+        if (user == null || !roomService.isMember(roomId, user.getId())
+                || !roomService.canPinMessages(room, user.getId())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("message", "You must be a member of the room to pin messages"));
+                    .body(Map.of("message", "You do not have permission to pin messages in this room"));
         }
 
         Boolean pin = body.get("pinned");
         if (pin == null) pin = true;
 
-        Message updated = messageService.togglePin(messageId, pin);
-        return ResponseEntity.ok(updated);
+        try {
+            Message updated = messageService.togglePinInRoom(roomId, messageId, pin);
+            return ResponseEntity.ok(updated);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     @PostMapping("/dm/{targetUserId}")

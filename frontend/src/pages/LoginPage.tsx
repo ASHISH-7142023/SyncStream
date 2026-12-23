@@ -36,8 +36,11 @@ const LoginPage: React.FC = () => {
     setSubmitting(true);
     try {
       await login(email, password);
-      const nextUrl = redirectTarget ? `${redirectTarget.pathname}${redirectTarget.search || ''}` : '/dashboard';
-      navigate(nextUrl, { replace: Boolean(redirectTarget) });
+      const isInviteRedirect = redirectTarget?.pathname?.startsWith('/invite/');
+      const nextUrl = isInviteRedirect && redirectTarget
+        ? `${redirectTarget.pathname}${redirectTarget.search || ''}`
+        : '/dashboard';
+      navigate(nextUrl, { replace: Boolean(isInviteRedirect) });
     } catch (error: any) {
       console.error(error);
       let finalErrorMsg = 'Login failed. Please check your credentials.';

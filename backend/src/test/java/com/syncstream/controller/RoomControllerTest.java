@@ -230,4 +230,60 @@ public class RoomControllerTest {
                 .andExpect(jsonPath("$.content[0].content").value("hello"))
                 .andExpect(jsonPath("$.last").value(true));
     }
+
+    @Test
+    public void testTogglePin_RejectsUnauthorizedMemberAndCrossRoom() throws Exception {
+        Room room = Room.builder()
+                .id("room-1")
+                .name("dev")
+                .ownerId("owner-1")
+                .members(new HashSet<>(Arrays.asList("owner-1", "user-123")))
+                .build();
+
+        when(roomService.getRoomById("room-1")).thenReturn(Optional.of(room));
+        when(roomService.isMember("room-1", "user-123")).thenReturn(true);
+        when(roomService.canPinMessages(room, "user-123")).thenReturn(false);
+
+        mockMvc.perform(post("/api/rooms/room-1/messages/msg-1/pin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pinned\":true}")
+                        .with(user(mockUser)))
+                .andExpect(status().isForbidden());
+
+        when(roomService.canPinMessages(room, "user-123")).thenReturn(true);
+        when(messageService.togglePinInRoom("room-1", "msg-other-room", true))
+                .thenThrow(new SecurityException("Message does not belong to this room"));
+
+        mockMvc.perform(post("/api/rooms/room-1/messages/msg-other-room/pin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pinned\":true}")
+                        .with(user(mockUser)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void testGetRoomById_IncludesCustomRoles() throws Exception {
+        com.syncstream.model.CustomRole role = com.syncstream.model.CustomRole.builder()
+                .id("role-1")
+                .name("Moderator")
+                .color("#a78bfa")
+                .permissions(Set.of("PIN_MESSAGES"))
+                .build();
+        Room mockRoom = Room.builder()
+                .id("room-1")
+                .name("dev")
+                .members(new HashSet<>(Collections.singletonList("user-123")))
+                .customRoles(List.of(role))
+                .memberRoles(Map.of("user-123", "role-1"))
+                .build();
+
+        when(roomService.getRoomById("room-1")).thenReturn(Optional.of(mockRoom));
+
+        mockMvc.perform(get("/api/rooms/room-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .with(user(mockUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customRoles[0].name").value("Moderator"))
+                .andExpect(jsonPath("$.memberRoles['user-123']").value("role-1"));
+    }
 }

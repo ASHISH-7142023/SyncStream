@@ -9,6 +9,8 @@ export interface RoomSummary {
   isDirectMessage?: boolean;
   isPrivate?: boolean;
   isVoiceChannel?: boolean;
+  otherUsername?: string;
+  otherUserAvatar?: string;
 }
 
 export function isUserRoomMember(room: RoomSummary, userId?: string): boolean {

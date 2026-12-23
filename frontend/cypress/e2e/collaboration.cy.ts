@@ -252,6 +252,6 @@ describe('Collaboration & Dynamic Profile Flows', () => {
     });
     cy.wait('@getRooms', { timeout: 15000 });
     cy.contains('General').should('exist');
-    cy.contains('Members').parent().should('contain.text', '1');
+    cy.contains('.text-xs', 'Members').parent().should('contain.text', '1');
   });
 });

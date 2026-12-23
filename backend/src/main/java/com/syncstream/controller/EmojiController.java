@@ -45,7 +45,20 @@ public class EmojiController {
         }
 
         // Clean shortcut
-        String cleanShortcut = shortcut.replaceAll("[^a-zA-Z0-9_]", "").toLowerCase();
+        String cleanShortcut = shortcut != null ? shortcut.replaceAll("[^a-zA-Z0-9_]", "").toLowerCase() : "";
+        if (cleanShortcut.isEmpty()) {
+            return ResponseEntity.badRequest().body("Shortcut must contain letters, numbers, or underscores");
+        }
+
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body("Emoji image file cannot be empty");
+        }
+        String contentType = file.getContentType();
+        if (contentType == null
+                || !contentType.toLowerCase().startsWith("image/")
+                || "image/svg+xml".equalsIgnoreCase(contentType)) {
+            return ResponseEntity.badRequest().body("Only raster image files (PNG, JPEG, GIF, WebP) are supported");
+        }
 
         if (emojiRepository.existsByShortcut(cleanShortcut)) {
             return ResponseEntity.badRequest().body("Shortcut already exists");

@@ -71,8 +71,11 @@ const RegisterPage: React.FC = () => {
       const defaultAvatar = avatars[Math.floor(Math.random() * avatars.length)].emoji;
       
       await register(username, email, displayName, password, gender, defaultAvatar);
-      const nextUrl = redirectTarget ? `${redirectTarget.pathname}${redirectTarget.search || ''}` : '/dashboard';
-      navigate(nextUrl, { replace: Boolean(redirectTarget) });
+      const isInviteRedirect = redirectTarget?.pathname?.startsWith('/invite/');
+      const nextUrl = isInviteRedirect && redirectTarget
+        ? `${redirectTarget.pathname}${redirectTarget.search || ''}`
+        : '/dashboard';
+      navigate(nextUrl, { replace: Boolean(isInviteRedirect) });
     } catch (error: any) {
       console.error(error);
       let finalErrorMsg = 'Registration failed. Please check inputs.';

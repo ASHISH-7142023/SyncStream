@@ -179,16 +179,24 @@ public class RoomService {
         if (room == null || userId == null) {
             return false;
         }
-        if (isAdmin(room, userId)) {
-            return true;
+        return isAdmin(room, userId) || hasCustomPermission(room, userId, "MANAGE_WEBHOOKS");
+    }
+
+    public boolean canPinMessages(Room room, String userId) {
+        if (room == null || userId == null) {
+            return false;
         }
+        return isModerator(room, userId) || hasCustomPermission(room, userId, "PIN_MESSAGES");
+    }
+
+    private boolean hasCustomPermission(Room room, String userId, String permission) {
         String assignedRoleId = room.getMemberRoles() != null ? room.getMemberRoles().get(userId) : null;
         if (assignedRoleId == null || room.getCustomRoles() == null) {
             return false;
         }
         return room.getCustomRoles().stream()
                 .filter(role -> assignedRoleId.equals(role.getId()) && role.getPermissions() != null)
-                .anyMatch(role -> role.getPermissions().contains("MANAGE_WEBHOOKS"));
+                .anyMatch(role -> role.getPermissions().contains(permission));
     }
 
     public Room updateRole(String roomId, String targetUserId, String role, String requesterId) {

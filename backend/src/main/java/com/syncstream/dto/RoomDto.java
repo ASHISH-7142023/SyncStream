@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -31,7 +32,9 @@ public class RoomDto {
     private Set<String> bannedUsers;
     private Instant createdAt;
     
-    private Map<String, String> userRoles; 
+    private Map<String, String> userRoles;
+    private Map<String, String> memberRoles;
+    private List<com.syncstream.model.CustomRole> customRoles;
     
     private String otherUsername;
     private String otherUserAvatar;

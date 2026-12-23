@@ -2674,6 +2674,7 @@ const RoomChatPage: React.FC = () => {
             onClose={() => setShowRoomDetails(false)}
             room={room || { id: 'unknown', name: 'Unknown Room' }}
             memberCount={memberList.length}
+            onRoomUpdated={(updatedRoom) => setRoom(updatedRoom)}
           />
         </Suspense>
       )}

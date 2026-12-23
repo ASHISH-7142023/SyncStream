@@ -73,6 +73,19 @@ public class NotificationService {
             notificationRepository.save(notification);
         });
     }
+
+    public boolean markAsReadForUser(String notificationId, String userId) {
+        Notification notification = notificationRepository.findById(notificationId).orElse(null);
+        if (notification == null) {
+            return false;
+        }
+        if (!userId.equals(notification.getUserId())) {
+            throw new SecurityException("Not authorized to update another user's notification");
+        }
+        notification.setRead(true);
+        notificationRepository.save(notification);
+        return true;
+    }
     
     public void markAllAsRead(String userId) {
         List<Notification> unread = notificationRepository.findByUserIdAndReadFalse(userId);

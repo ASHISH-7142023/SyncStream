@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
+import api from '../services/api';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
 import { getAvatarForUser } from '../utils/avatarHelper';
 import { useToast } from '../context/ToastContext';
@@ -30,8 +31,20 @@ const DashboardPage: React.FC = () => {
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showGlobalSearch, setShowGlobalSearch] = useState(false);
+  const [workspaceSummary, setWorkspaceSummary] = useState({ messagesToday: 0, filesShared: 0 });
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { addToast } = useToast();
+
+  useEffect(() => {
+    api.get('/api/users/me/workspace-summary')
+      .then((res) => {
+        setWorkspaceSummary({
+          messagesToday: res.data?.messagesToday ?? 0,
+          filesShared: res.data?.filesShared ?? 0,
+        });
+      })
+      .catch(() => {});
+  }, []);
 
   // Keydown listener for hotkeys
   useEffect(() => {
@@ -60,18 +73,21 @@ const DashboardPage: React.FC = () => {
     r.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const publicRoomsCount = rooms.filter((r) => !r.isDirectMessage).length;
+  const onlineUsersCount = Object.values(presenceUsers).filter((p: any) => p?.status === 'ONLINE').length;
+
   const stats = [
     { 
       title: 'Total Rooms', 
-      value: rooms.length.toString(), 
-      subtext: `${Math.max(1, Math.floor(rooms.length / 3))} new this week ↑`, 
+      value: publicRoomsCount.toString(), 
+      subtext: `${rooms.filter((r) => !r.isDirectMessage && (user?.id ? r.members?.includes(user.id) : false)).length} joined by you`, 
       icon: <i className="fa-solid fa-user-group text-accent-purpleLight text-xl"></i>, 
       color: 'bg-accent-purple/10' 
     },
     { 
       title: 'Online Now', 
-      value: (rooms.length * 3 + 5).toString(), 
-      subtext: `+${Math.max(1, Math.floor(rooms.length / 2))} from yesterday`, 
+      value: onlineUsersCount.toString(), 
+      subtext: 'Live presence across workspace', 
       icon: (
         <div className="relative flex h-4 w-4">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-green opacity-75"></span>
@@ -81,16 +97,16 @@ const DashboardPage: React.FC = () => {
       color: 'bg-accent-green/10' 
     },
     { 
-      title: 'Messages Today', 
-      value: (rooms.length * 38 + 120).toString(), 
-      subtext: `+${Math.floor(rooms.length * 2.8 + 1.5)}% from yesterday`, 
+      title: 'Messages (24h)', 
+      value: workspaceSummary.messagesToday.toString(), 
+      subtext: 'Across your joined rooms', 
       icon: <i className="fa-solid fa-message text-accent-blue text-xl"></i>, 
       color: 'bg-accent-blue/10' 
     },
     { 
       title: 'Files Shared', 
-      value: (rooms.length * 6 + 14).toString(), 
-      subtext: `+${Math.floor(rooms.length * 1.4 + 0.8)}% from yesterday`, 
+      value: workspaceSummary.filesShared.toString(), 
+      subtext: 'Uploaded room attachments', 
       icon: <i className="fa-solid fa-file-lines text-orange-500 text-xl"></i>, 
       color: 'bg-orange-500/10' 
     },
@@ -221,6 +237,7 @@ const DashboardPage: React.FC = () => {
             <div className="space-y-0.5">
               {filteredDMs.map((r) => {
                 const unreadCount = unreadRoomCounts[r.id] || 0;
+                const dmName = r.otherUsername || 'Direct Message';
                 return (
                 <button 
                   key={r.id} 
@@ -228,10 +245,14 @@ const DashboardPage: React.FC = () => {
                   className="w-full flex items-center justify-between px-3 py-2 text-gray-200 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
                 >
                   <div className="flex items-center gap-3 truncate">
-                    <div className="w-5 h-5 rounded-full bg-accent-purple/20 flex items-center justify-center text-[10px] text-accent-purpleLight shrink-0 font-bold">
-                      {r.name.replace('DM-', '').slice(0,2).toUpperCase()}
+                    <div className="w-5 h-5 rounded-full bg-accent-purple/20 flex items-center justify-center text-[10px] text-accent-purpleLight shrink-0 font-bold overflow-hidden">
+                      {r.otherUserAvatar && (r.otherUserAvatar.startsWith('http') || r.otherUserAvatar.startsWith('/')) ? (
+                        <img src={r.otherUserAvatar} alt={dmName} className="w-full h-full object-cover" />
+                      ) : (
+                        r.otherUserAvatar || dmName.slice(0, 2).toUpperCase()
+                      )}
                     </div>
-                    <span className={`text-[15px] truncate ${unreadCount > 0 ? 'text-white font-semibold' : ''}`}>Chat</span>
+                    <span className={`text-[15px] truncate ${unreadCount > 0 ? 'text-white font-semibold' : ''}`}>{dmName}</span>
                   </div>
                   {unreadCount > 0 && (
                     <span className="bg-accent-purple text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[1.25rem] text-center">
@@ -253,21 +274,31 @@ const DashboardPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <div className="relative">
               <div className="w-10 h-10 rounded-full border border-obsidian-600 bg-obsidian-750 flex items-center justify-center text-xl select-none shrink-0 aspect-square">
-                {getAvatarForUser(user ? user.username : 'User')}
+                {getAvatarForUser(user ? user.username : 'User', presenceUsers)}
               </div>
               <div className="absolute bottom-0 right-0 flex h-3 w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500 border-2 border-obsidian-900"></span>
+                <span className={`relative inline-flex rounded-full h-3 w-3 border-2 border-obsidian-900 ${
+                  user && presenceUsers[user.id]?.status === 'OFFLINE' ? 'bg-status-offline' :
+                  user && presenceUsers[user.id]?.status === 'AWAY' ? 'bg-status-away' :
+                  user && presenceUsers[user.id]?.status === 'DO_NOT_DISTURB' ? 'bg-red-500' :
+                  'bg-green-500'
+                }`}></span>
               </div>
             </div>
             <div>
               <p className="text-sm font-semibold text-white">{user ? user.username : 'User'}</p>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <div className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
-                </div>
-                <p className="text-xs text-slate-400">Online</p>
+                <div className={`w-2 h-2 rounded-full ${
+                  user && presenceUsers[user.id]?.status === 'OFFLINE' ? 'bg-status-offline' :
+                  user && presenceUsers[user.id]?.status === 'AWAY' ? 'bg-status-away' :
+                  user && presenceUsers[user.id]?.status === 'DO_NOT_DISTURB' ? 'bg-red-500' :
+                  'bg-green-500'
+                }`}></div>
+                <p className="text-xs text-slate-400">
+                  {user && presenceUsers[user.id]?.status
+                    ? presenceUsers[user.id].status.charAt(0) + presenceUsers[user.id].status.slice(1).toLowerCase().replace(/_/g, ' ')
+                    : 'Online'}
+                </p>
               </div>
             </div>
           </div>

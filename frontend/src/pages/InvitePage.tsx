@@ -29,18 +29,17 @@ const InvitePage: React.FC = () => {
       return;
     }
 
-    const cleanRoomId = roomId.startsWith('room-') ? roomId.slice('room-'.length) : roomId;
     let cancelled = false;
 
     const acceptInvite = async () => {
       try {
-        await api.post(`/api/rooms/${cleanRoomId}/join`);
+        await api.post(`/api/rooms/${roomId}/join`);
         if (fetchRoomsRef.current) {
           await fetchRoomsRef.current();
         }
         if (!cancelled) {
           addToastRef.current('Joined room successfully!', 'success');
-          navigateRef.current(`/rooms/${cleanRoomId}`, { replace: true });
+          navigateRef.current(`/rooms/${roomId}`, { replace: true });
         }
       } catch (err: any) {
         if (!cancelled) {

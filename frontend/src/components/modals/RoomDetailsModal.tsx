@@ -24,12 +24,13 @@ interface RoomDetailsModalProps {
   onClose: () => void;
   room: any;
   memberCount: number;
+  onRoomUpdated?: (updatedRoom: any) => void;
 }
 
 /**
  * Settings panel for a specific room (roles, invites, danger zone).
  */
-const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, room, memberCount }) => {
+const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, room, memberCount, onRoomUpdated }) => {
   const { addToast } = useToast();
   const [activeTab, setActiveTab] = useState<'overview' | 'roles' | 'webhooks' | 'members'>('overview');
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
@@ -38,6 +39,24 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
   const [members, setMembers] = useState<any[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(false);
   const { user } = useAuth();
+
+  const canManageWebhooks = React.useMemo(() => {
+    if (!room || !user?.id) return false;
+    if (room.ownerId === user.id || room.admins?.includes(user.id)) return true;
+    const assignedRoleId = room.memberRoles?.[user.id] || room.userRoles?.[user.id];
+    const role = assignedRoleId ? room.customRoles?.find((r: CustomRole) => r.id === assignedRoleId) : null;
+    return Boolean(role?.permissions?.includes('MANAGE_WEBHOOKS'));
+  }, [room, user?.id]);
+
+  const refreshRoomState = useCallback(async () => {
+    if (!room?.id) return;
+    try {
+      const res = await api.get(`/api/rooms/${room.id}`);
+      onRoomUpdated?.(res.data);
+    } catch (err) {
+      console.error('Failed to refresh room details', err);
+    }
+  }, [room?.id, onRoomUpdated]);
   
   const [newRoleName, setNewRoleName] = useState('');
   const [newRoleColor, setNewRoleColor] = useState('#a78bfa');
@@ -57,29 +76,39 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
   }, [room.id]);
 
   const fetchWebhooks = useCallback(async () => {
+    if (!canManageWebhooks) {
+      setWebhooks([]);
+      return;
+    }
     setLoadingWebhooks(true);
     try {
       const res = await api.get(`/api/rooms/${room.id}/webhooks`);
       setWebhooks(res.data);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      addToast(err?.response?.data?.message || 'Unable to load room webhooks', 'error');
     } finally {
       setLoadingWebhooks(false);
     }
-  }, [room.id]);
+  }, [room.id, canManageWebhooks, addToast]);
 
   useEffect(() => {
     if (isOpen && activeTab === 'webhooks') {
-      fetchWebhooks();
+      if (canManageWebhooks) {
+        fetchWebhooks();
+      } else {
+        setActiveTab('overview');
+      }
     } else if (isOpen && activeTab === 'members') {
       fetchMembers();
     }
-  }, [isOpen, activeTab, fetchWebhooks, fetchMembers]);
+  }, [isOpen, activeTab, canManageWebhooks, fetchWebhooks, fetchMembers]);
 
   const assignRole = async (userId: string, roleId: string) => {
     try {
       await api.put(`/api/rooms/${room.id}/members/${userId}/role`, { roleId });
-      window.location.reload();
+      await refreshRoomState();
+      addToast('Member role updated', 'success');
     } catch (err) {
       console.error(err);
       addToast('Failed to assign role: ' + ((err as any).response?.data?.message || 'Unknown error'), 'error');
@@ -90,8 +119,9 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
     if (!window.confirm("Are you sure you want to kick this user?")) return;
     try {
       await api.post(`/api/rooms/${room.id}/kick/${userId}`);
-      fetchMembers();
-      window.location.reload();
+      await fetchMembers();
+      await refreshRoomState();
+      addToast('Member removed from room', 'info');
     } catch (err) {
       console.error(err);
       addToast('Failed to kick user: ' + ((err as any).response?.data?.message || 'Unknown error'), 'error');
@@ -102,8 +132,9 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
     if (!window.confirm("Are you sure you want to ban this user?")) return;
     try {
       await api.post(`/api/rooms/${room.id}/ban/${userId}`);
-      fetchMembers();
-      window.location.reload();
+      await fetchMembers();
+      await refreshRoomState();
+      addToast('Member banned from room', 'info');
     } catch (err) {
       console.error(err);
       addToast('Failed to ban user: ' + ((err as any).response?.data?.message || 'Unknown error'), 'error');
@@ -115,18 +146,22 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
     try {
       await api.post(`/api/rooms/${room.id}/webhooks`, { name: newWebhookName });
       setNewWebhookName('');
-      fetchWebhooks();
-    } catch (err) {
+      await fetchWebhooks();
+      addToast('Webhook created', 'success');
+    } catch (err: any) {
       console.error(err);
+      addToast(err?.response?.data?.message || 'Failed to create webhook', 'error');
     }
   };
 
   const deleteWebhook = async (id: string) => {
     try {
       await api.delete(`/api/rooms/${room.id}/webhooks/${id}`);
-      fetchWebhooks();
-    } catch (err) {
+      await fetchWebhooks();
+      addToast('Webhook deleted', 'info');
+    } catch (err: any) {
       console.error(err);
+      addToast(err?.response?.data?.message || 'Failed to delete webhook', 'error');
     }
   };
 
@@ -140,11 +175,11 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
       });
       setNewRoleName('');
       setNewRolePerms([]);
-      // we would need to refresh room here, but for now just reload window to keep it simple,
-      // or we can invoke a callback to refresh room
-      window.location.reload(); 
-    } catch (err) {
+      await refreshRoomState();
+      addToast('Custom role created!', 'success');
+    } catch (err: any) {
       console.error(err);
+      addToast(err?.response?.data?.message || 'Failed to create role', 'error');
     }
   };
 
@@ -177,12 +212,14 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
             >
               Members
             </button>
-            <button 
-              className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab === 'webhooks' ? 'text-brand-400 border-b-2 border-brand-400' : 'text-text-muted hover:text-white'}`}
-              onClick={() => setActiveTab('webhooks')}
-            >
-              Integrations
-            </button>
+            {canManageWebhooks && (
+              <button 
+                className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab === 'webhooks' ? 'text-brand-400 border-b-2 border-brand-400' : 'text-text-muted hover:text-white'}`}
+                onClick={() => setActiveTab('webhooks')}
+              >
+                Integrations
+              </button>
+            )}
           </>
         )}
       </div>
@@ -342,7 +379,10 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
                         <code className="text-xs text-brand-400 truncate flex-1 select-all">
                           {window.location.origin}/api/webhooks/{wh.token}
                         </code>
-                        <button onClick={() => navigator.clipboard.writeText(`${window.location.origin}/api/webhooks/${wh.token}`)} className="text-text-muted hover:text-white transition-colors" title="Copy Webhook URL">
+                        <button onClick={() => {
+                          navigator.clipboard.writeText(`${window.location.origin}/api/webhooks/${wh.token}`);
+                          addToast('Webhook URL copied to clipboard!', 'success');
+                        }} className="text-text-muted hover:text-white transition-colors" title="Copy Webhook URL">
                           <i className="fa-regular fa-copy"></i>
                         </button>
                       </div>

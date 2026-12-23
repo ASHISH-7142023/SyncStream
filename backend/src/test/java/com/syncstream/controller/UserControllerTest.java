@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationResults;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.HashSet;
@@ -122,5 +123,19 @@ public class UserControllerTest {
 
         mockMvc.perform(post("/api/users/me/bookmarks/m-2").with(user(member)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getWorkspaceSummary_returnsRealCounts() throws Exception {
+        User currentUser = User.builder().id("u-1").username("ashish").build();
+        Room room = Room.builder().id("room-1").name("General").members(Set.of("u-1")).build();
+
+        when(roomRepository.findByMembersContaining("u-1")).thenReturn(List.of(room));
+        when(mongoTemplate.count(any(Query.class), eq(Message.class))).thenReturn(15L, 4L);
+
+        mockMvc.perform(get("/api/users/me/workspace-summary").with(user(currentUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messagesToday").value(15))
+                .andExpect(jsonPath("$.filesShared").value(4));
     }
 }

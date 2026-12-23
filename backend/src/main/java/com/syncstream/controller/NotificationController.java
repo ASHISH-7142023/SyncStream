@@ -4,6 +4,7 @@ import com.syncstream.model.Notification;
 import com.syncstream.model.User;
 import com.syncstream.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -13,7 +14,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/notifications")
-@CrossOrigin(origins = "*")
 public class NotificationController {
 
     @Autowired
@@ -40,8 +40,15 @@ public class NotificationController {
         if (user == null) {
             return ResponseEntity.status(401).build();
         }
-        notificationService.markAsRead(id);
-        return ResponseEntity.ok().build();
+        try {
+            boolean found = notificationService.markAsReadForUser(id, user.getId());
+            if (!found) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok().build();
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+        }
     }
     
     @PostMapping("/read-all")

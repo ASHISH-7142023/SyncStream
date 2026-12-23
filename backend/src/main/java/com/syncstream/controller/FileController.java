@@ -44,6 +44,9 @@ public class FileController {
 
     @PostMapping("/upload")
     public ResponseEntity<?> uploadFile(@RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("error", "Uploaded file cannot be empty"));
+        }
         try {
             String fileId = fileService.storeFile(file);
             String rawType = file.getContentType();

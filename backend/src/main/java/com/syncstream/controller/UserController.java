@@ -17,11 +17,14 @@ import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.data.mongodb.core.aggregation.ObjectOperators;
 import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -70,6 +73,33 @@ public class UserController {
         stats.put("reactionsCount", reactionsCount);
         stats.put("bookmarksCount", bookmarksCount);
         return ResponseEntity.ok(stats);
+    }
+
+    @GetMapping("/me/workspace-summary")
+    public ResponseEntity<Map<String, Long>> getWorkspaceSummary(@AuthenticationPrincipal User currentUser) {
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        List<String> roomIds = roomRepository.findByMembersContaining(currentUser.getId()).stream()
+                .map(Room::getId)
+                .collect(Collectors.toList());
+
+        long messagesToday = 0L;
+        long filesShared = 0L;
+        if (!roomIds.isEmpty()) {
+            Instant since = Instant.now().minus(24, ChronoUnit.HOURS);
+            messagesToday = mongoTemplate.count(
+                    Query.query(Criteria.where("roomId").in(roomIds).and("createdAt").gte(since)),
+                    Message.class);
+            filesShared = mongoTemplate.count(
+                    Query.query(Criteria.where("roomId").in(roomIds).and("attachmentId").ne(null)),
+                    Message.class);
+        }
+
+        return ResponseEntity.ok(Map.of(
+                "messagesToday", messagesToday,
+                "filesShared", filesShared
+        ));
     }
 
     private long countUserReactionsInRooms(List<String> roomIds, String username, String userId) {

@@ -254,6 +254,16 @@ public class MessageService {
         }).orElseThrow(() -> new IllegalArgumentException("Message not found"));
     }
 
+    public Message togglePinInRoom(String roomId, String messageId, boolean pinned) {
+        return messageRepository.findById(messageId).map(message -> {
+            if (!roomId.equals(message.getRoomId())) {
+                throw new SecurityException("Message does not belong to this room");
+            }
+            message.setPinned(pinned);
+            return messageRepository.save(message);
+        }).orElseThrow(() -> new IllegalArgumentException("Message not found"));
+    }
+
     public Message editMessage(String messageId, String newContent, String userId) {
         return messageRepository.findById(messageId).map(message -> {
             if (!message.getSenderId().equals(userId)) {
