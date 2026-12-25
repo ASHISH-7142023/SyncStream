@@ -5,26 +5,24 @@ import { useToast } from '../context/ToastContext';
 import { getAvatarForUser, getAvatarsForGender } from '../utils/avatarHelper';
 import api from '../services/api';
 import { fileService } from '../services/fileService';
+import { openRoomWithAutoJoin, type RoomSummary } from '../utils/roomHelper';
 import { useSocket } from '../context/SocketContext';
 import { useNotification } from '../context/NotificationContext';
 
-interface Room {
-  id: string;
-  name: string;
-  description?: string;
-}
+type Room = RoomSummary;
 
 /**
  * Profile settings page for managing user avatars and themes.
  */
 const ProfilePage: React.FC = () => {
-  const { user, logout, updateProfile, updateSettings } = useAuth();
+  const { user, logout, updateProfile, updateSettings, refreshUser } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const { presenceUsers } = useSocket();
   const { notifications } = useNotification();
-  const { rooms, onOpenCreateModal } = useOutletContext<{ 
+  const { rooms, fetchRooms, onOpenCreateModal } = useOutletContext<{ 
     rooms: Room[]; 
+    fetchRooms?: () => Promise<void>;
     onOpenCreateModal: () => void;
   }>();
 
@@ -36,6 +34,7 @@ const ProfilePage: React.FC = () => {
     reactionsCount: 0,
     bookmarksCount: 0,
   });
+  const [roomMessageCounts, setRoomMessageCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     let active = true;
@@ -58,6 +57,9 @@ const ProfilePage: React.FC = () => {
     };
     if (user?.id) {
       fetchStats();
+      api.get('/api/users/me/workspace-summary')
+        .then((res) => setRoomMessageCounts(res.data?.roomMessageCounts || {}))
+        .catch(() => {});
     }
     return () => { active = false; };
   }, [user?.id, rooms]);
@@ -132,22 +134,35 @@ const ProfilePage: React.FC = () => {
     }
   };
 
-  const toggleMockSpotify = async () => {
+  const [spotifyTrackName, setSpotifyTrackName] = useState('');
+  const [spotifyArtistName, setSpotifyArtistName] = useState('');
+
+  useEffect(() => {
+    const ownPresence = user?.id ? presenceUsers[user.id] : undefined;
+    if (ownPresence?.isListening) {
+      if (ownPresence.spotifyTrackName) setSpotifyTrackName(ownPresence.spotifyTrackName);
+      if (ownPresence.spotifyArtist) setSpotifyArtistName(ownPresence.spotifyArtist);
+    }
+  }, [user?.id, presenceUsers]);
+
+  const toggleSpotifyPresence = async () => {
     if (!user) return;
     const isCurrentlyListening = presenceUsers[user.id]?.isListening;
+    const trackName = spotifyTrackName.trim() || 'Focus Flow';
+    const artistName = spotifyArtistName.trim() || 'SyncStream Radio';
     
     try {
       await api.put('/api/auth/spotify', {
         isListening: !isCurrentlyListening,
-        spotifyTrackId: !isCurrentlyListening ? 'mock_track_id' : null,
-        spotifyTrackName: !isCurrentlyListening ? 'Never Gonna Give You Up' : null,
-        spotifyArtist: !isCurrentlyListening ? 'Rick Astley' : null,
-        spotifyAlbumArt: !isCurrentlyListening ? 'https://i.scdn.co/image/ab67616d0000b273b306bc5d581c8ea39c0fa464' : null
+        spotifyTrackId: !isCurrentlyListening ? `custom-${Date.now()}` : null,
+        spotifyTrackName: !isCurrentlyListening ? trackName : null,
+        spotifyArtist: !isCurrentlyListening ? artistName : null,
+        spotifyAlbumArt: null
       });
-      addToast(`Spotify presence turned ${!isCurrentlyListening ? 'on' : 'off'}`, 'success');
+      addToast(`Listening presence turned ${!isCurrentlyListening ? 'on' : 'off'}`, 'success');
     } catch (err) {
-      console.error('Failed to update Spotify status', err);
-      addToast('Failed to update Spotify status', 'error');
+      console.error('Failed to update listening presence', err);
+      addToast('Failed to update listening presence', 'error');
     }
   };
 
@@ -214,8 +229,8 @@ const ProfilePage: React.FC = () => {
     try {
       addToast('Uploading avatar...', 'info');
       const response = await fileService.uploadFile(file);
-      const url = fileService.getFileUrl(response.fileId);
-      await handleAvatarChange(url);
+      const storedPath = fileService.getStoredFilePath(response.fileId);
+      await handleAvatarChange(storedPath);
       addToast('Avatar updated!', 'success');
     } catch (err) {
       console.error('Failed to upload file', err);
@@ -223,24 +238,42 @@ const ProfilePage: React.FC = () => {
     }
   };
 
-  const [is2faEnabled, setIs2faEnabled] = useState(true);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [is2faEnabled, setIs2faEnabled] = useState(Boolean(user?.twoFactorEnabled));
+  const [twoFactorSetupSecret, setTwoFactorSetupSecret] = useState<string | null>(null);
+  const [twoFactorSetupUri, setTwoFactorSetupUri] = useState<string | null>(null);
+  const [twoFactorVerifyCode, setTwoFactorVerifyCode] = useState('');
+  const [twoFactorDisablePassword, setTwoFactorDisablePassword] = useState('');
+  const [showDisable2faPrompt, setShowDisable2faPrompt] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(user?.notificationsEnabled !== false);
   const [soundEffectsEnabled, setSoundEffectsEnabled] = useState(true);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
-  const handleUpdatePassword = () => {
+  useEffect(() => {
+    if (user) {
+      setIs2faEnabled(Boolean(user.twoFactorEnabled));
+      setNotificationsEnabled(user.notificationsEnabled !== false);
+    }
+  }, [user]);
+
+  const handleUpdatePassword = async () => {
     if (!currentPassword || !newPassword) {
       addToast('Please fill in both current and new password fields.', 'error');
       return;
     }
-    addToast('Password updated successfully!', 'success');
-    setCurrentPassword('');
-    setNewPassword('');
+    if (newPassword.length < 8) {
+      addToast('New password must be at least 8 characters.', 'error');
+      return;
+    }
+    try {
+      const res = await api.put('/api/auth/password', { currentPassword, newPassword });
+      addToast(res.data?.message || 'Password updated successfully!', 'success');
+      setCurrentPassword('');
+      setNewPassword('');
+    } catch (err: any) {
+      addToast(err?.response?.data?.message || 'Failed to update password.', 'error');
+    }
   };
-
-
-
 
     const topRoomColors = [
       'bg-green-500/10 text-green-500',
@@ -250,11 +283,19 @@ const ProfilePage: React.FC = () => {
       'bg-blue-500/10 text-blue-500'
     ];
 
-    const topRooms = rooms.slice(0, 5).map((room, idx) => ({
-      name: room.name,
-      count: `${(rooms.length - idx) * 45 + 112} messages`,
-      color: topRoomColors[idx % topRoomColors.length]
-    }));
+    const topRooms = [...rooms]
+      .filter((room) => !room.isDirectMessage)
+      .sort((a, b) => (roomMessageCounts[b.id] ?? 0) - (roomMessageCounts[a.id] ?? 0))
+      .slice(0, 5)
+      .map((room, idx) => {
+        const msgCount = roomMessageCounts[room.id] ?? 0;
+        return {
+          id: room.id,
+          name: room.name,
+          count: `${msgCount} ${msgCount === 1 ? 'message' : 'messages'}`,
+          color: topRoomColors[idx % topRoomColors.length]
+        };
+      });
 
   const formatTime = (isoString: string) => {
     const date = new Date(isoString);
@@ -338,7 +379,7 @@ const ProfilePage: React.FC = () => {
               {rooms.map((r) => (
                 <button 
                   key={r.id} 
-                  onClick={() => navigate(`/rooms/${r.id}`)}
+                  onClick={() => openRoomWithAutoJoin(r, user?.id, fetchRooms, navigate)}
                   className="w-full flex items-center gap-3 px-3 py-2 text-gray-200 hover:text-white hover:bg-obsidian-700 rounded-md group transition-colors text-left"
                 >
                   <span className="text-slate-400 text-lg">#</span>
@@ -355,7 +396,7 @@ const ProfilePage: React.FC = () => {
             <div className="relative">
               <div className="w-10 h-10 rounded-full border border-obsidian-600 bg-obsidian-750 flex items-center justify-center text-xl select-none overflow-hidden">
                 {user?.avatar?.startsWith('http') || user?.avatar?.startsWith('/') ? (
-                  <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                  <img src={fileService.resolveAvatarUrl(user.avatar)} alt="Avatar" className="w-full h-full object-cover" />
                 ) : (
                   getAvatarForUser(user ? user.username : 'Alex Johnson')
                 )}
@@ -457,7 +498,7 @@ const ProfilePage: React.FC = () => {
                       <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full p-1 bg-gradient-to-br from-purple-500 to-obsidian-800 flex items-center justify-center">
                         <div className="w-full h-full rounded-full border-4 border-obsidian-800 bg-obsidian-750 flex items-center justify-center text-4xl sm:text-5xl select-none overflow-hidden">
                           {selectedAvatar.startsWith('http') || selectedAvatar.startsWith('/') ? (
-                            <img src={selectedAvatar} alt="Avatar" className="w-full h-full object-cover" />
+                            <img src={fileService.resolveAvatarUrl(selectedAvatar)} alt="Avatar" className="w-full h-full object-cover" />
                           ) : (
                             selectedAvatar
                           )}
@@ -699,16 +740,32 @@ const ProfilePage: React.FC = () => {
                               </div>
                             </div>
                             
-                            {/* Spotify Rich Presence */}
-                            <div>
-                              <h4 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Rich Presence</h4>
-                              <button onClick={toggleMockSpotify} className="w-full flex items-center justify-between px-3 py-2 bg-obsidian-800/50 hover:bg-obsidian-700/80 rounded-xl border border-obsidian-700 transition-colors group">
+                            {/* Listening Rich Presence */}
+                            <div className="space-y-2.5">
+                              <h4 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Rich Presence</h4>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <input
+                                  type="text"
+                                  value={spotifyTrackName}
+                                  onChange={(e) => setSpotifyTrackName(e.target.value)}
+                                  placeholder="Track title (e.g. Lo-Fi Focus)"
+                                  className="bg-obsidian-900 border border-white/5 text-xs text-white rounded-lg px-3 py-2 focus:border-purple-500 outline-none"
+                                />
+                                <input
+                                  type="text"
+                                  value={spotifyArtistName}
+                                  onChange={(e) => setSpotifyArtistName(e.target.value)}
+                                  placeholder="Artist name"
+                                  className="bg-obsidian-900 border border-white/5 text-xs text-white rounded-lg px-3 py-2 focus:border-purple-500 outline-none"
+                                />
+                              </div>
+                              <button onClick={toggleSpotifyPresence} className="w-full flex items-center justify-between px-3 py-2 bg-obsidian-800/50 hover:bg-obsidian-700/80 rounded-xl border border-obsidian-700 transition-colors group">
                                 <div className="flex items-center gap-3">
                                   <div className="w-8 h-8 rounded-full bg-[#1DB954]/10 flex items-center justify-center text-[#1DB954]">
                                     <i className="fa-brands fa-spotify text-lg"></i>
                                   </div>
                                   <div className="flex flex-col text-left">
-                                    <span className="text-sm font-medium text-slate-200 group-hover:text-white transition-colors">Mock Spotify Listen Along</span>
+                                    <span className="text-sm font-medium text-slate-200 group-hover:text-white transition-colors">Listening Rich Presence</span>
                                     <span className="text-xs text-slate-400">
                                       {presenceUsers[user?.id || '']?.isListening 
                                         ? `Listening to ${presenceUsers[user?.id || '']?.spotifyTrackName}` 
@@ -816,7 +873,7 @@ const ProfilePage: React.FC = () => {
                       {rooms.map((room) => (
                         <div 
                           key={room.id}
-                          onClick={() => navigate(`/rooms/${room.id}`)}
+                          onClick={() => openRoomWithAutoJoin(room, user?.id, fetchRooms, navigate)}
                           className="p-4 rounded-xl bg-white/5 border border-white/5 hover:border-purple-500/30 hover:bg-white/10 transition-all cursor-pointer flex items-center justify-between group hover:scale-[1.02] active:scale-[0.98]"
                         >
                           <div className="flex items-center gap-3 truncate">
@@ -989,24 +1046,120 @@ const ProfilePage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="border-t border-white/5 pt-6 flex items-center justify-between">
-                        <div>
-                          <h4 className="text-sm font-semibold text-white mb-1">Two-Factor Authentication (2FA)</h4>
-                          <p className="text-xs text-slate-400 leading-relaxed">Secures account using mobile verification apps.</p>
+                      <div className="border-t border-white/5 pt-6 space-y-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <h4 className="text-sm font-semibold text-white mb-1">Two-Factor Authentication (2FA)</h4>
+                            <p className="text-xs text-slate-400 leading-relaxed">
+                              {is2faEnabled ? 'Protected with an authenticator app (TOTP).' : 'Secures your account with a 6-digit authenticator code on login.'}
+                            </p>
+                          </div>
+                          {!is2faEnabled ? (
+                            <button
+                              onClick={async () => {
+                                try {
+                                  const res = await api.post('/api/auth/2fa/setup');
+                                  setTwoFactorSetupSecret(res.data.secret);
+                                  setTwoFactorSetupUri(res.data.otpauthUri);
+                                  setTwoFactorVerifyCode('');
+                                } catch (err: any) {
+                                  addToast(err?.response?.data?.message || 'Failed to initialize 2FA setup.', 'error');
+                                }
+                              }}
+                              className="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-emerald-200 transition-all cursor-pointer"
+                            >
+                              Set Up 2FA
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => setShowDisable2faPrompt((prev) => !prev)}
+                              className="px-4 py-2 text-xs font-semibold rounded-lg bg-red-600/20 hover:bg-red-600/35 border border-red-500/30 text-red-200 transition-all cursor-pointer"
+                            >
+                              Disable 2FA
+                            </button>
+                          )}
                         </div>
-                        <button 
-                          onClick={() => {
-                            setIs2faEnabled(!is2faEnabled);
-                            addToast(is2faEnabled ? 'Two-Factor Authentication disabled.' : 'Two-Factor Authentication enabled.', is2faEnabled ? 'info' : 'success');
-                          }}
-                          className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all hover:scale-[1.03] active:scale-[0.97] cursor-pointer ${
-                            is2faEnabled 
-                              ? 'bg-red-600/20 hover:bg-red-600/35 border border-red-500/30 text-red-200' 
-                              : 'bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-emerald-200'
-                          }`}
-                        >
-                          {is2faEnabled ? 'Disable 2FA' : 'Enable 2FA'}
-                        </button>
+
+                        {twoFactorSetupSecret && !is2faEnabled && (
+                          <div className="p-4 rounded-xl bg-obsidian-900/80 border border-white/10 space-y-3">
+                            <p className="text-xs text-slate-300">
+                              Add this key to Google Authenticator / Authy / 1Password, then enter the 6-digit code below:
+                            </p>
+                            <div className="flex items-center justify-between gap-2 bg-black/30 px-3 py-2 rounded-lg border border-white/5">
+                              <code className="text-xs text-purple-300 font-mono select-all">{twoFactorSetupSecret}</code>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(twoFactorSetupUri || twoFactorSetupSecret);
+                                  addToast('2FA setup secret copied!', 'info');
+                                }}
+                                className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                              >
+                                Copy
+                              </button>
+                            </div>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={6}
+                                value={twoFactorVerifyCode}
+                                onChange={(e) => setTwoFactorVerifyCode(e.target.value)}
+                                placeholder="6-digit code"
+                                className="w-40 bg-obsidian-900 border border-white/10 text-xs text-white rounded-lg px-3 py-2 focus:border-purple-500 outline-none tracking-widest"
+                              />
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await api.post('/api/auth/2fa/enable', { code: twoFactorVerifyCode.trim() });
+                                    setIs2faEnabled(true);
+                                    setTwoFactorSetupSecret(null);
+                                    setTwoFactorSetupUri(null);
+                                    setTwoFactorVerifyCode('');
+                                    await refreshUser();
+                                    addToast('Two-Factor Authentication enabled!', 'success');
+                                  } catch (err: any) {
+                                    addToast(err?.response?.data?.message || 'Invalid verification code.', 'error');
+                                  }
+                                }}
+                                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-lg cursor-pointer"
+                              >
+                                Verify & Enable
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {showDisable2faPrompt && is2faEnabled && (
+                          <div className="p-4 rounded-xl bg-red-500/5 border border-red-500/20 flex flex-wrap items-center gap-2">
+                            <input
+                              type="password"
+                              value={twoFactorDisablePassword}
+                              onChange={(e) => setTwoFactorDisablePassword(e.target.value)}
+                              placeholder="Enter current password to disable 2FA"
+                              className="flex-1 min-w-[200px] bg-obsidian-900 border border-white/10 text-xs text-white rounded-lg px-3 py-2 outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await api.post('/api/auth/2fa/disable', { password: twoFactorDisablePassword });
+                                  setIs2faEnabled(false);
+                                  setShowDisable2faPrompt(false);
+                                  setTwoFactorDisablePassword('');
+                                  await refreshUser();
+                                  addToast('Two-Factor Authentication disabled.', 'info');
+                                } catch (err: any) {
+                                  addToast(err?.response?.data?.message || 'Failed to disable 2FA.', 'error');
+                                }
+                              }}
+                              className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg cursor-pointer"
+                            >
+                              Confirm Disable
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </section>

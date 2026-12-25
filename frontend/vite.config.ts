@@ -11,7 +11,6 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: 'vendor-syntax', test: /node_modules[\\/](react-syntax-highlighter|refractor|prismjs)[\\/]/ },
             { name: 'vendor-markdown', test: /node_modules[\\/](react-markdown|remark-gfm|unified|remark|rehype|micromark|mdast|hast|vfile|unist)[\\/]/ },
             { name: 'vendor-motion', test: /node_modules[\\/](framer-motion|gsap|motion)[\\/]/ },
             { name: 'vendor-virtuoso', test: /node_modules[\\/]react-virtuoso[\\/]/ },

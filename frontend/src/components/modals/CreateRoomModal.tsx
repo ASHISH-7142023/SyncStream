@@ -60,11 +60,14 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
     setSubmitting(true);
     setErrorMsg('');
     try {
+      const slowModeSeconds = slowMode === '5s' ? 5 : slowMode === '10s' ? 10 : slowMode === '30s' ? 30 : 0;
       const response = await api.post('/api/rooms', {
         name: roomName,
         description,
         isPrivate: roomType === 'Private',
         isVoiceChannel,
+        onlyAdminsPost,
+        slowModeSeconds,
       });
       setSuccessRoom(response.data);
       setStep(5); // Success step

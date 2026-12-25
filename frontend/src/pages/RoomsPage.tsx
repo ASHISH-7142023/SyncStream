@@ -35,7 +35,7 @@ const RoomsPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'All' | 'Joined' | 'Public' | 'Archived'>('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState('Recently Active');
+  const [sortBy, setSortBy] = useState<'Recently Active' | 'Name (A-Z)' | 'Most Members'>('Recently Active');
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
   const { addToast } = useToast();
   const { lounges, activeLoungeId, joinLounge, leaveLounge } = useVoiceLounge();
@@ -43,15 +43,28 @@ const RoomsPage: React.FC = () => {
   const handleJoinAndNavigate = (room: Room) =>
     openRoomWithAutoJoin(room, user?.id, fetchRooms, navigate);
 
-  const filteredRooms = rooms.filter((room) => {
-    if (room.isDirectMessage) return false;
-    const matchesSearch = room.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          (room.description || '').toLowerCase().includes(searchQuery.toLowerCase());
-    
-    if (activeTab === 'Joined') return matchesSearch && isUserRoomMember(room, user?.id); 
-    if (activeTab === 'Public') return matchesSearch && !room.isPrivate;
-    return matchesSearch;
-  });
+  const filteredRooms = rooms
+    .filter((room) => {
+      if (room.isDirectMessage) return false;
+      if (activeTab === 'Archived') return false;
+      const matchesSearch = room.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                            (room.description || '').toLowerCase().includes(searchQuery.toLowerCase());
+      
+      if (activeTab === 'Joined') return matchesSearch && isUserRoomMember(room, user?.id); 
+      if (activeTab === 'Public') return matchesSearch && !room.isPrivate;
+      return matchesSearch;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'Name (A-Z)') {
+        return a.name.localeCompare(b.name);
+      }
+      if (sortBy === 'Most Members') {
+        return getRoomMemberCount(b) - getRoomMemberCount(a);
+      }
+      const timeA = a.createdAt ? Date.parse(a.createdAt) || 0 : 0;
+      const timeB = b.createdAt ? Date.parse(b.createdAt) || 0 : 0;
+      return timeB - timeA;
+    });
 
   const filteredDMs = rooms.filter(room => room.isDirectMessage);
 
@@ -283,12 +296,12 @@ const RoomsPage: React.FC = () => {
                   />
                   <select 
                     value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
+                    onChange={(e) => setSortBy(e.target.value as 'Recently Active' | 'Name (A-Z)' | 'Most Members')}
                     className="appearance-none bg-[#18191c] border border-[#28292d] text-bright rounded-lg pl-3 pr-8 py-1.5 focus:ring-1 focus:ring-brand focus:border-brand transition-all text-sm cursor-pointer outline-none"
                   >
-                    <option>Sort: Recently Active</option>
-                    <option>Sort: Name (A-Z)</option>
-                    <option>Sort: Most Members</option>
+                    <option value="Recently Active">Sort: Recently Active</option>
+                    <option value="Name (A-Z)">Sort: Name (A-Z)</option>
+                    <option value="Most Members">Sort: Most Members</option>
                   </select>
                 </div>
               </div>
@@ -422,9 +435,9 @@ const RoomsPage: React.FC = () => {
                 <h2 className="font-semibold text-base mb-4 text-bright">Room Categories</h2>
                 <div className="space-y-1">
                   {[
-                    { label: 'All Rooms', count: rooms.length, active: activeTab === 'All', action: () => setActiveTab('All') },
-                    { label: 'Joined Rooms', count: rooms.length, active: activeTab === 'Joined', action: () => setActiveTab('Joined') },
-                    { label: 'Public Rooms', count: rooms.filter(r => !r.isPrivate).length, active: activeTab === 'Public', action: () => setActiveTab('Public') },
+                    { label: 'All Rooms', count: rooms.filter(r => !r.isDirectMessage).length, active: activeTab === 'All', action: () => setActiveTab('All') },
+                    { label: 'Joined Rooms', count: rooms.filter(r => !r.isDirectMessage && isUserRoomMember(r, user?.id)).length, active: activeTab === 'Joined', action: () => setActiveTab('Joined') },
+                    { label: 'Public Rooms', count: rooms.filter(r => !r.isDirectMessage && !r.isPrivate).length, active: activeTab === 'Public', action: () => setActiveTab('Public') },
                     { label: 'Archived Rooms', count: 0, active: activeTab === 'Archived', action: () => setActiveTab('Archived') },
                   ].map((cat, i) => (
                     <button 

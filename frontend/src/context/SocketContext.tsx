@@ -210,10 +210,18 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         fetchReadReceipts(roomId as string);
       });
       
-      // Fetch initial unread counts
+      // Fetch initial unread counts and own presence
       api.get('/api/rooms/unread').then(res => {
         setUnreadRoomCounts(res.data);
       }).catch(err => console.error('Failed to fetch unread counts', err));
+      api.get('/api/auth/presence').then(res => {
+        if (res.data?.userId) {
+          setPresenceUsers((prev) => ({
+            ...prev,
+            [res.data.userId]: res.data,
+          }));
+        }
+      }).catch(err => console.error('Failed to fetch own presence', err));
     };
 
     client.onDisconnect = () => {
@@ -264,7 +272,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       disconnectSocket();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, token]);
+  }, [user?.id, token]);
 
   useEffect(() => {
     if (connectionStatus !== 'CONNECTED') return;

@@ -3,6 +3,7 @@ import { useOutletContext, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import api from '../services/api';
+import { fileService } from '../services/fileService';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
 import { getAvatarForUser } from '../utils/avatarHelper';
 import { useToast } from '../context/ToastContext';
@@ -247,7 +248,7 @@ const DashboardPage: React.FC = () => {
                   <div className="flex items-center gap-3 truncate">
                     <div className="w-5 h-5 rounded-full bg-accent-purple/20 flex items-center justify-center text-[10px] text-accent-purpleLight shrink-0 font-bold overflow-hidden">
                       {r.otherUserAvatar && (r.otherUserAvatar.startsWith('http') || r.otherUserAvatar.startsWith('/')) ? (
-                        <img src={r.otherUserAvatar} alt={dmName} className="w-full h-full object-cover" />
+                        <img src={fileService.resolveAvatarUrl(r.otherUserAvatar)} alt={dmName} className="w-full h-full object-cover" />
                       ) : (
                         r.otherUserAvatar || dmName.slice(0, 2).toUpperCase()
                       )}

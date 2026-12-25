@@ -16,6 +16,7 @@ interface User {
   location?: string;
   themeColor?: string;
   notificationsEnabled?: boolean;
+  twoFactorEnabled?: boolean;
   customStatusText?: string;
   statusEmoji?: string;
   badges?: string[];
@@ -26,12 +27,13 @@ interface AuthContextType {
   token: string | null;
   loading: boolean;
   error: string | null;
-  login: (emailOrUsername: string, password: string) => Promise<void>;
+  login: (emailOrUsername: string, password: string, twoFactorCode?: string) => Promise<void>;
   register: (username: string, email: string, displayName: string, password: string, gender: string, avatar: string) => Promise<void>;
   logout: () => void;
   clearError: () => void;
-  updateSettings: (themeColor?: string, notificationsEnabled?: boolean) => Promise<void>;
+  updateSettings: (themeColor?: string, notificationsEnabled?: boolean, twoFactorEnabled?: boolean) => Promise<void>;
   updateProfile: (data: { displayName?: string; gender?: string; avatar?: string; bio?: string; title?: string; location?: string; themeColor?: string; statusEmoji?: string; customStatusText?: string; badges?: string[] }) => Promise<void>;
+  refreshUser: () => Promise<void>;
   privateKey: CryptoKey | null;
 }
 
@@ -83,11 +85,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     initializeAuth();
   }, []);
 
-  const login = async (emailOrUsername: string, password: string) => {
+  const login = async (emailOrUsername: string, password: string, twoFactorCode?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.post('/api/auth/login', { username: emailOrUsername, password });
+      const response = await api.post('/api/auth/login', {
+        username: emailOrUsername,
+        password,
+        ...(twoFactorCode ? { twoFactorCode } : {})
+      });
       const { token: receivedToken, userId, username: resUsername, gender, avatar, bio, themeColor, notificationsEnabled, publicKey, encryptedPrivateKey, displayName, createdAt, title, location, statusEmoji, customStatusText, badges } = response.data;
       
       localStorage.setItem('token', receivedToken);
@@ -180,14 +186,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const clearError = () => setError(null);
 
-  const updateSettings = async (themeColor?: string, notificationsEnabled?: boolean) => {
+  const updateSettings = async (themeColor?: string, notificationsEnabled?: boolean, twoFactorEnabled?: boolean) => {
     try {
       const payload: any = {};
       if (themeColor !== undefined) payload.themeColor = themeColor;
       if (notificationsEnabled !== undefined) payload.notificationsEnabled = notificationsEnabled;
+      if (twoFactorEnabled !== undefined) payload.twoFactorEnabled = twoFactorEnabled;
       
       const response = await api.put('/api/auth/settings', payload);
-      setUser(response.data);
+      setUser(prev => prev ? { ...prev, ...response.data } : response.data);
       if (response.data.themeColor) {
         document.documentElement.setAttribute('data-theme', response.data.themeColor);
       }
@@ -224,8 +231,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const refreshUser = async () => {
+    const storedToken = localStorage.getItem('token');
+    if (!storedToken) return;
+    const response = await api.get('/api/auth/me');
+    setUser(response.data);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, error, login, register, logout, clearError, updateSettings, updateProfile, privateKey }}>
+    <AuthContext.Provider value={{ user, token, loading, error, login, register, logout, clearError, updateSettings, updateProfile, refreshUser, privateKey }}>
       {children}
     </AuthContext.Provider>
   );

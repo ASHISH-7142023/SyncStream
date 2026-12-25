@@ -44,14 +44,22 @@ const VanishTimer: React.FC<{
   deleteMessage: (roomId: string, messageId: string) => void;
   senderId: string;
   currentUserId: string;
-}> = ({ messageId, roomId, deleteMessage, senderId, currentUserId }) => {
-  const [timeLeft, setTimeLeft] = useState(10);
+  expiresAt?: string;
+}> = ({ messageId, roomId, deleteMessage, senderId, currentUserId, expiresAt }) => {
+  const computeInitialSeconds = () => {
+    if (expiresAt) {
+      const ms = Date.parse(expiresAt) - Date.now();
+      if (!Number.isNaN(ms)) {
+        return Math.max(0, Math.ceil(ms / 1000));
+      }
+    }
+    return 10;
+  };
+  const [timeLeft, setTimeLeft] = useState<number>(computeInitialSeconds);
 
   useEffect(() => {
     if (timeLeft <= 0) {
       if (senderId === currentUserId) {
-        // Only sender initiates deletion to avoid multiple network calls,
-        // or just let it self-destruct visually for others. We'll delete it from DB via sender.
         deleteMessage(roomId, messageId);
       }
       return;
@@ -86,12 +94,16 @@ interface RoomDetails {
   name: string;
   description?: string;
   isPrivate?: boolean;
+  inviteCode?: string;
+  onlyAdminsPost?: boolean;
+  slowModeSeconds?: number;
   isDirectMessage?: boolean;
   ownerId?: string;
   members?: string[];
   admins?: string[];
   moderators?: string[];
   bannedUsers?: string[];
+  mutedUsers?: string[];
   isVoiceChannel?: boolean;
   customRoles?: any[];
   memberRoles?: Record<string, string>;
@@ -1197,11 +1209,11 @@ const RoomChatPage: React.FC = () => {
                     >
                       <div className="flex items-center gap-2 truncate">
                         {r.isDirectMessage ? (
-                          r.otherUserAvatar ? (
-                            <img src={r.otherUserAvatar} alt="Avatar" className="w-5 h-5 rounded-full object-cover shrink-0" />
+                          r.otherUserAvatar && (r.otherUserAvatar.startsWith('http') || r.otherUserAvatar.startsWith('/')) ? (
+                            <img src={fileService.resolveAvatarUrl(r.otherUserAvatar)} alt="Avatar" className="w-5 h-5 rounded-full object-cover shrink-0" />
                           ) : (
                             <div className="w-5 h-5 rounded-full bg-[#8b5cf6]/20 flex items-center justify-center text-[10px] text-[#8b5cf6] shrink-0 font-bold">
-                              {r.otherUsername ? r.otherUsername.slice(0, 1).toUpperCase() : r.name.replace('DM-', '').slice(0,2).toUpperCase()}
+                              {r.otherUserAvatar || (r.otherUsername ? r.otherUsername.slice(0, 1).toUpperCase() : r.name.replace('DM-', '').slice(0,2).toUpperCase())}
                             </div>
                           )
                         ) : (
@@ -1331,10 +1343,10 @@ const RoomChatPage: React.FC = () => {
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
                 {room?.isDirectMessage ? (
-                  room?.otherUserAvatar ? (
-                    <img src={room.otherUserAvatar} alt="Avatar" className="w-6 h-6 rounded-full object-cover" />
+                  room?.otherUserAvatar && (room.otherUserAvatar.startsWith('http') || room.otherUserAvatar.startsWith('/')) ? (
+                    <img src={fileService.resolveAvatarUrl(room.otherUserAvatar)} alt="Avatar" className="w-6 h-6 rounded-full object-cover" />
                   ) : (
-                    <span className="text-xl text-text-muted">@</span>
+                    <span className="text-xl text-text-muted">{room?.otherUserAvatar || '@'}</span>
                   )
                 ) : (
                   <span className="text-xl text-text-muted">#</span>
@@ -1660,7 +1672,8 @@ const RoomChatPage: React.FC = () => {
                           roomId={roomId || ''} 
                           deleteMessage={deleteMessage} 
                           senderId={msg.senderId} 
-                          currentUserId={user?.id || ''} 
+                          currentUserId={user?.id || ''}
+                          expiresAt={msg.expiresAt}
                         />
                       )}
                     </div>
@@ -2285,9 +2298,33 @@ const RoomChatPage: React.FC = () => {
                     }
                   }
                 }}
-                disabled={currentUserPerms.includes('READ_ONLY')}
+                disabled={
+                  currentUserPerms.includes('READ_ONLY') ||
+                  Boolean(user?.id && room?.mutedUsers?.includes(user.id)) ||
+                  Boolean(
+                    room?.onlyAdminsPost &&
+                      user?.id &&
+                      room.ownerId !== user.id &&
+                      !room.admins?.includes(user.id) &&
+                      !room.moderators?.includes(user.id)
+                  )
+                }
                 className={`w-full bg-transparent border-0 text-[15px] placeholder-text-muted/70 resize-none py-3 px-4 focus:ring-0 min-h-[48px] outline-none text-white disabled:opacity-50 disabled:cursor-not-allowed ${isVanishMode ? 'text-red-100 placeholder-red-500/50 font-mono' : ''}`} 
-                placeholder={currentUserPerms.includes('READ_ONLY') ? "You do not have permission to send messages." : isVanishMode ? "Vanish Mode active: Messages will self-destruct..." : "Type a message..."} 
+                placeholder={
+                  user?.id && room?.mutedUsers?.includes(user.id)
+                    ? "You are muted in this room."
+                    : room?.onlyAdminsPost &&
+                      user?.id &&
+                      room.ownerId !== user.id &&
+                      !room.admins?.includes(user.id) &&
+                      !room.moderators?.includes(user.id)
+                    ? "Only admins and moderators can post in this room."
+                    : currentUserPerms.includes('READ_ONLY')
+                    ? "You do not have permission to send messages."
+                    : isVanishMode
+                    ? "Vanish Mode active: Messages will self-destruct..."
+                    : "Type a message..."
+                } 
                 rows={1}
               />
             </div>
@@ -2533,7 +2570,8 @@ const RoomChatPage: React.FC = () => {
                 <button 
                   onClick={() => {
                     if (!roomId) return;
-                    navigator.clipboard.writeText(`${window.location.origin}/invite/${roomId}`);
+                    const suffix = room?.isPrivate && room?.inviteCode ? `?invite=${encodeURIComponent(room.inviteCode)}` : '';
+                    navigator.clipboard.writeText(`${window.location.origin}/invite/${roomId}${suffix}`);
                     addToast("Invite link copied to clipboard!", 'success');
                   }}
                   className="flex items-center gap-1.5 text-xs text-brand-300 bg-brand-900/30 hover:bg-brand-900/50 border border-brand-800/50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"

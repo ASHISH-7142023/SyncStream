@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
+import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 
@@ -8,6 +8,8 @@ import { useToast } from '../context/ToastContext';
  */
 const InvitePage: React.FC = () => {
   const { roomId } = useParams<{ roomId: string }>();
+  const [searchParams] = useSearchParams();
+  const inviteCode = searchParams.get('invite');
   const navigate = useNavigate();
   const { addToast } = useToast();
   const outletContext = useOutletContext<{ fetchRooms?: () => Promise<void> } | null>();
@@ -33,7 +35,7 @@ const InvitePage: React.FC = () => {
 
     const acceptInvite = async () => {
       try {
-        await api.post(`/api/rooms/${roomId}/join`);
+        await api.post(`/api/rooms/${roomId}/join`, inviteCode ? { inviteCode } : undefined);
         if (fetchRoomsRef.current) {
           await fetchRoomsRef.current();
         }
@@ -57,7 +59,7 @@ const InvitePage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [roomId]);
+  }, [roomId, inviteCode]);
 
   if (errorMsg) {
     return (

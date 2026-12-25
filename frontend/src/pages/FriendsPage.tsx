@@ -2,23 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { fileService } from '../services/fileService';
 import { getAvatarForUser } from '../utils/avatarHelper';
+import { openRoomWithAutoJoin, type RoomSummary } from '../utils/roomHelper';
 import { useToast } from '../context/ToastContext';
 
-interface Room {
-  id: string;
-  name: string;
-  description?: string;
-  isDirectMessage?: boolean;
-  otherUsername?: string;
-  otherUserAvatar?: string;
-}
+type Room = RoomSummary;
 
 interface UserDto {
   id: string;
   username: string;
   email: string;
-  avatarUrl?: string;
+  avatar?: string;
   gender?: string;
 }
 
@@ -35,8 +30,9 @@ interface FriendshipDto {
 const FriendsPage: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const { rooms, onOpenCreateModal } = useOutletContext<{ 
+  const { rooms, fetchRooms, onOpenCreateModal } = useOutletContext<{ 
     rooms: Room[]; 
+    fetchRooms?: () => Promise<void>;
     onOpenCreateModal: () => void;
   }>();
   const { addToast } = useToast();
@@ -195,16 +191,16 @@ const FriendsPage: React.FC = () => {
               {rooms.slice(0, 10).map((r) => (
                 <button 
                   key={r.id} 
-                  onClick={() => navigate(`/rooms/${r.id}`)}
+                  onClick={() => openRoomWithAutoJoin(r, user?.id, fetchRooms, navigate)}
                   className="w-full flex items-center justify-between px-3 py-2 text-gray-200 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
                 >
                   <div className="flex items-center gap-3 truncate">
                     {r.isDirectMessage ? (
-                      r.otherUserAvatar ? (
-                        <img src={r.otherUserAvatar} alt="Avatar" className="w-5 h-5 rounded-full object-cover shrink-0" />
+                      r.otherUserAvatar && (r.otherUserAvatar.startsWith('http') || r.otherUserAvatar.startsWith('/')) ? (
+                        <img src={fileService.resolveAvatarUrl(r.otherUserAvatar)} alt="Avatar" className="w-5 h-5 rounded-full object-cover shrink-0" />
                       ) : (
                         <div className="w-5 h-5 rounded-full bg-[#8b5cf6]/20 flex items-center justify-center text-[10px] text-[#8b5cf6] shrink-0 font-bold">
-                          {r.otherUsername ? r.otherUsername.slice(0, 1).toUpperCase() : r.name.replace('DM-', '').slice(0,2).toUpperCase()}
+                          {r.otherUserAvatar || (r.otherUsername ? r.otherUsername.slice(0, 1).toUpperCase() : r.name.replace('DM-', '').slice(0,2).toUpperCase())}
                         </div>
                       )
                     ) : (
@@ -315,8 +311,12 @@ const FriendsPage: React.FC = () => {
                   {searchResults.map(u => (
                     <div key={u.id} className="bg-bg-card border border-gray-800 rounded-xl p-4 flex items-center justify-between hover:border-accent-purple/30 transition-colors">
                       <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-full bg-accent-purple/20 flex items-center justify-center text-2xl select-none">
-                          {getAvatarForUser(u.username)}
+                        <div className="w-12 h-12 rounded-full bg-accent-purple/20 flex items-center justify-center text-2xl select-none overflow-hidden">
+                          {u.avatar && (u.avatar.startsWith('http') || u.avatar.startsWith('/')) ? (
+                            <img src={fileService.resolveAvatarUrl(u.avatar)} alt={u.username} className="w-full h-full object-cover" />
+                          ) : (
+                            u.avatar || getAvatarForUser(u.username)
+                          )}
                         </div>
                         <div>
                           <h4 className="font-semibold text-lg text-white">{u.username}</h4>

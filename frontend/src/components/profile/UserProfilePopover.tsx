@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ClickAwayListener from 'react-click-away-listener';
 import api from '../../services/api';
+import { fileService } from '../../services/fileService';
 import { useSocket } from '../../context/SocketContext';
 import { useToast } from '../../context/ToastContext';
 
@@ -96,10 +97,10 @@ const UserProfilePopover: React.FC<UserProfilePopoverProps> = ({ username, onClo
           <div className="absolute -top-10 left-4">
             <div className="relative">
               <div className="w-20 h-20 rounded-full border-[6px] border-[#151723] bg-[#2a2d3e] flex items-center justify-center overflow-hidden">
-                {profile?.avatar ? (
-                  <img src={profile.avatar} alt={username} className="w-full h-full object-cover" />
+                {profile?.avatar && (profile.avatar.startsWith('http') || profile.avatar.startsWith('/')) ? (
+                  <img src={fileService.resolveAvatarUrl(profile.avatar)} alt={username} className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-3xl font-semibold text-white">{getAvatarInitial(username)}</span>
+                  <span className="text-3xl font-semibold text-white">{profile?.avatar || getAvatarInitial(username)}</span>
                 )}
               </div>
               {/* Status Indicator */}

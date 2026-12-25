@@ -4,6 +4,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
 import OAuthConnectModal from '../components/modals/OAuthConnectModal';
+import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { useHealthCheck } from '../hooks/useHealthCheck';
 
@@ -20,11 +21,19 @@ const LoginPage: React.FC = () => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [requiresTwoFactor, setRequiresTwoFactor] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [oauthModal, setOauthModal] = useState<{ isOpen: boolean; provider: 'Google' | 'GitHub' }>({ isOpen: false, provider: 'Google' });
+  const [forgotModalOpen, setForgotModalOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'request' | 'reset'>('request');
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,10 +41,14 @@ const LoginPage: React.FC = () => {
       setErrorMsg('Please enter both email and password.');
       return;
     }
+    if (requiresTwoFactor && !twoFactorCode.trim()) {
+      setErrorMsg('Please enter your 6-digit authentication code.');
+      return;
+    }
     setErrorMsg('');
     setSubmitting(true);
     try {
-      await login(email, password);
+      await login(email, password, requiresTwoFactor ? twoFactorCode.trim() : undefined);
       const isInviteRedirect = redirectTarget?.pathname?.startsWith('/invite/');
       const nextUrl = isInviteRedirect && redirectTarget
         ? `${redirectTarget.pathname}${redirectTarget.search || ''}`
@@ -43,6 +56,9 @@ const LoginPage: React.FC = () => {
       navigate(nextUrl, { replace: Boolean(isInviteRedirect) });
     } catch (error: any) {
       console.error(error);
+      if (error.response?.data?.requiresTwoFactor) {
+        setRequiresTwoFactor(true);
+      }
       let finalErrorMsg = 'Login failed. Please check your credentials.';
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         finalErrorMsg = 'Unable to connect to the server. Is the backend running?';
@@ -56,6 +72,46 @@ const LoginPage: React.FC = () => {
       setErrorMsg(finalErrorMsg);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleRequestReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotIdentifier.trim()) return;
+    setForgotLoading(true);
+    try {
+      const res = await api.post('/api/auth/forgot-password', { identifier: forgotIdentifier.trim() });
+      addToast(res.data?.message || 'Reset code requested.', 'info');
+      setForgotStep('reset');
+    } catch (err: any) {
+      addToast(err?.response?.data?.message || 'Unable to process reset request.', 'error');
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleConfirmReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotIdentifier.trim() || !resetCode.trim() || resetNewPassword.length < 8) {
+      addToast('Enter the 6-digit code and a password of at least 8 characters.', 'error');
+      return;
+    }
+    setForgotLoading(true);
+    try {
+      const res = await api.post('/api/auth/reset-password', {
+        identifier: forgotIdentifier.trim(),
+        code: resetCode.trim(),
+        newPassword: resetNewPassword,
+      });
+      addToast(res.data?.message || 'Password reset successfully.', 'success');
+      setForgotModalOpen(false);
+      setForgotStep('request');
+      setResetCode('');
+      setResetNewPassword('');
+    } catch (err: any) {
+      addToast(err?.response?.data?.message || 'Invalid or expired reset code.', 'error');
+    } finally {
+      setForgotLoading(false);
     }
   };
 
@@ -394,6 +450,24 @@ const LoginPage: React.FC = () => {
               </div>
             </div>
 
+            {requiresTwoFactor && (
+              <div>
+                <label className="block text-sm font-medium text-[#e2e8f0] mb-2" htmlFor="two-factor-code">
+                  Two-Factor Authentication Code
+                </label>
+                <input
+                  type="text"
+                  id="two-factor-code"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Enter 6-digit TOTP code"
+                  value={twoFactorCode}
+                  onChange={(e) => setTwoFactorCode(e.target.value)}
+                  className="block w-full px-4 py-3 bg-[#1b2336] border border-[#6d28d9]/60 rounded-xl text-white placeholder-[#94a3b8] focus:ring-2 focus:ring-[#6d28d9] focus:border-transparent transition-all outline-none text-sm tracking-widest"
+                />
+              </div>
+            )}
+
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center">
                 <input 
@@ -407,7 +481,18 @@ const LoginPage: React.FC = () => {
                 <label className="ml-2 block text-sm text-[#e2e8f0] cursor-pointer" htmlFor="remember-me">Remember me</label>
               </div>
               <div className="flex justify-end">
-                <a onClick={(e) => { e.preventDefault(); addToast("Forgot Password: Password recovery instructions have been simulated to your email inbox.", "info"); }} className="font-medium text-[#818cf8] hover:text-[#a78bfa] transition-colors cursor-pointer" href="#forgot">Forgot password?</a>
+                <a
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setForgotIdentifier(email);
+                    setForgotStep('request');
+                    setForgotModalOpen(true);
+                  }}
+                  className="font-medium text-[#818cf8] hover:text-[#a78bfa] transition-colors cursor-pointer"
+                  href="#forgot"
+                >
+                  Forgot password?
+                </a>
               </div>
             </div>
 
@@ -443,6 +528,99 @@ const LoginPage: React.FC = () => {
         onClose={() => setOauthModal(prev => ({ ...prev, isOpen: false }))} 
         provider={oauthModal.provider} 
       />
+
+      {forgotModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-[#0f172a] border border-white/10 rounded-2xl p-6 shadow-2xl text-left">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-white">Reset Password</h3>
+              <button
+                type="button"
+                onClick={() => setForgotModalOpen(false)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            {forgotStep === 'request' ? (
+              <form onSubmit={handleRequestReset} className="space-y-4">
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Enter your account username or email address to generate a 6-digit password reset code.
+                </p>
+                <input
+                  type="text"
+                  required
+                  value={forgotIdentifier}
+                  onChange={(e) => setForgotIdentifier(e.target.value)}
+                  placeholder="Username or email"
+                  className="w-full px-3.5 py-2.5 bg-[#1b2336] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#818cf8]"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setForgotStep('reset')}
+                    className="px-3 py-2 text-xs text-slate-300 hover:text-white cursor-pointer"
+                  >
+                    Already have a code?
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={forgotLoading}
+                    className="px-4 py-2 rounded-xl bg-[#6d28d9] hover:bg-[#5b21b6] text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                  >
+                    {forgotLoading ? 'Requesting...' : 'Send Reset Code'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleConfirmReset} className="space-y-4">
+                <input
+                  type="text"
+                  required
+                  value={forgotIdentifier}
+                  onChange={(e) => setForgotIdentifier(e.target.value)}
+                  placeholder="Username or email"
+                  className="w-full px-3.5 py-2.5 bg-[#1b2336] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#818cf8]"
+                />
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  value={resetCode}
+                  onChange={(e) => setResetCode(e.target.value)}
+                  placeholder="6-digit reset code"
+                  className="w-full px-3.5 py-2.5 bg-[#1b2336] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#818cf8]"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={resetNewPassword}
+                  onChange={(e) => setResetNewPassword(e.target.value)}
+                  placeholder="New password (min 8 characters)"
+                  className="w-full px-3.5 py-2.5 bg-[#1b2336] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#818cf8]"
+                />
+                <div className="flex justify-between items-center">
+                  <button
+                    type="button"
+                    onClick={() => setForgotStep('request')}
+                    className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    ← Request new code
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={forgotLoading}
+                    className="px-4 py-2 rounded-xl bg-[#6d28d9] hover:bg-[#5b21b6] text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                  >
+                    {forgotLoading ? 'Updating...' : 'Reset Password'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

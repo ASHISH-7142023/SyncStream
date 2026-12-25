@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../ui/Modal';
 import api from '../../services/api';
+import { fileService } from '../../services/fileService';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
@@ -138,6 +139,18 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
     } catch (err) {
       console.error(err);
       addToast('Failed to ban user: ' + ((err as any).response?.data?.message || 'Unknown error'), 'error');
+    }
+  };
+
+  const toggleMuteUser = async (userId: string, currentlyMuted: boolean) => {
+    try {
+      const action = currentlyMuted ? 'unmute' : 'mute';
+      await api.post(`/api/rooms/${room.id}/${action}/${userId}`);
+      await refreshRoomState();
+      addToast(currentlyMuted ? 'Member unmuted' : 'Member muted', 'info');
+    } catch (err) {
+      console.error(err);
+      addToast('Failed to update mute status: ' + ((err as any).response?.data?.message || 'Unknown error'), 'error');
     }
   };
 
@@ -317,14 +330,24 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
               <div className="space-y-2">
                 {members.map((m: any) => {
                   const isOwner = room.ownerId === m.id;
+                  const isMuted = Boolean(room.mutedUsers?.includes(m.id));
                   return (
                     <div key={m.id} className="flex items-center justify-between bg-[#1f2233]/50 border border-white/5 p-3 rounded-lg">
                       <div className="flex items-center gap-3">
-                        <img src={m.avatar || `https://ui-avatars.com/api/?name=${m.username}`} alt={m.username} className="w-8 h-8 rounded-full" />
+                        <img
+                          src={
+                            m.avatar && (m.avatar.startsWith('http') || m.avatar.startsWith('/'))
+                              ? fileService.resolveAvatarUrl(m.avatar)
+                              : `https://ui-avatars.com/api/?name=${encodeURIComponent(m.username)}`
+                          }
+                          alt={m.username}
+                          className="w-8 h-8 rounded-full object-cover"
+                        />
                         <div className="flex flex-col">
                           <span className="text-white text-sm font-medium flex items-center gap-2">
                             {m.username}
                             {isOwner && <i className="fa-solid fa-crown text-yellow-500 text-[10px]" title="Owner"></i>}
+                            {isMuted && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">Muted</span>}
                           </span>
                         </div>
                       </div>
@@ -341,6 +364,13 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
                               <option key={r.id} value={r.id}>{r.name}</option>
                             ))}
                           </select>
+                          <button
+                            onClick={() => toggleMuteUser(m.id, isMuted)}
+                            className={`p-1.5 rounded hover:bg-white/10 transition-colors ${isMuted ? 'text-amber-400 bg-amber-500/15' : 'text-text-muted hover:text-amber-400 bg-white/5'}`}
+                            title={isMuted ? 'Unmute User' : 'Mute User'}
+                          >
+                            <i className={`fa-solid ${isMuted ? 'fa-volume-high' : 'fa-volume-xmark'}`}></i>
+                          </button>
                           <button onClick={() => kickUser(m.id)} className="p-1.5 text-text-muted hover:text-red-400 bg-white/5 rounded hover:bg-white/10 transition-colors" title="Kick">
                             <i className="fa-solid fa-user-minus"></i>
                           </button>
