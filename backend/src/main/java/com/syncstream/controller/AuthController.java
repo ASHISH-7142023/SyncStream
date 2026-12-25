@@ -8,9 +8,12 @@ import com.syncstream.model.User;
 import com.syncstream.repository.RoomRepository;
 import com.syncstream.repository.UserRepository;
 import com.syncstream.security.JwtTokenProvider;
+import com.syncstream.security.TotpService;
 import com.syncstream.service.RoomService;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -25,16 +28,24 @@ import com.syncstream.pubsub.RedisMessagePublisher;
 import com.syncstream.dto.UserPresenceDto;
 import com.syncstream.model.PresenceStatus;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
+@Slf4j
 /**
  * REST API for user registration and authentication.
  */
 public class AuthController {
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     @Autowired
     private AuthenticationManager authenticationManager;
@@ -59,6 +70,12 @@ public class AuthController {
 
     @Autowired
     private RoomRepository roomRepository;
+
+    @Autowired
+    private TotpService totpService;
+
+    @Autowired
+    private Environment environment;
 
     @PostMapping("/register")
     public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
@@ -128,9 +145,33 @@ public class AuthController {
                 )
         );
 
+        User principalUser = (User) authentication.getPrincipal();
+        User user = userRepository.findById(principalUser.getId()).orElse(principalUser);
+
+        if (Boolean.TRUE.equals(user.getTwoFactorEnabled())) {
+            String secret = user.getTwoFactorSecret();
+            if (secret == null || secret.isBlank()) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                        "requiresTwoFactor", true,
+                        "message", "Two-factor authentication setup is incomplete. Contact support or reset 2FA."
+                ));
+            }
+            if (loginRequest.getTwoFactorCode() == null || loginRequest.getTwoFactorCode().isBlank()) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                        "requiresTwoFactor", true,
+                        "message", "Two-factor authentication code is required."
+                ));
+            }
+            if (!totpService.verifyCode(secret, loginRequest.getTwoFactorCode())) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                        "requiresTwoFactor", true,
+                        "message", "Invalid two-factor authentication code."
+                ));
+            }
+        }
+
         SecurityContextHolder.getContext().setAuthentication(authentication);
         String jwt = tokenProvider.generateToken(authentication);
-        User user = (User) authentication.getPrincipal();
 
         // Auto join #general room for existing users
         try {
@@ -172,6 +213,7 @@ public class AuthController {
         response.put("badges", user.getBadges());
         response.put("themeColor", user.getThemeColor());
         response.put("notificationsEnabled", user.getNotificationsEnabled());
+        response.put("twoFactorEnabled", Boolean.TRUE.equals(user.getTwoFactorEnabled()));
         response.put("publicKey", user.getPublicKey());
         response.put("encryptedPrivateKey", user.getEncryptedPrivateKey());
         return ResponseEntity.ok(response);
@@ -218,9 +260,14 @@ public class AuthController {
 
         String themeColor = (String) request.get("themeColor");
         Boolean notificationsEnabled = (Boolean) request.get("notificationsEnabled");
+        Boolean twoFactorEnabled = (Boolean) request.get("twoFactorEnabled");
 
         if (themeColor != null) user.setThemeColor(themeColor);
         if (notificationsEnabled != null) user.setNotificationsEnabled(notificationsEnabled);
+        if (Boolean.FALSE.equals(twoFactorEnabled)) {
+            user.setTwoFactorEnabled(false);
+            user.setTwoFactorSecret(null);
+        }
 
         userRepository.save(user);
 
@@ -229,8 +276,168 @@ public class AuthController {
         response.put("username", user.getUsername());
         response.put("themeColor", user.getThemeColor());
         response.put("notificationsEnabled", user.getNotificationsEnabled());
+        response.put("twoFactorEnabled", Boolean.TRUE.equals(user.getTwoFactorEnabled()));
 
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/2fa/setup")
+    public ResponseEntity<?> setupTwoFactor(@AuthenticationPrincipal User currentUser) {
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Unauthorized"));
+        }
+        User user = userRepository.findById(currentUser.getId()).orElse(null);
+        if (user == null) {
+            return ResponseEntity.notFound().build();
+        }
+        String secret = totpService.generateSecret();
+        user.setTwoFactorSecret(secret);
+        userRepository.save(user);
+        String otpauthUri = totpService.buildOtpAuthUri("SyncStream", user.getUsername(), secret);
+        return ResponseEntity.ok(Map.of(
+                "secret", secret,
+                "otpauthUri", otpauthUri
+        ));
+    }
+
+    @PostMapping("/2fa/enable")
+    public ResponseEntity<?> enableTwoFactor(
+            @RequestBody Map<String, String> request,
+            @AuthenticationPrincipal User currentUser) {
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Unauthorized"));
+        }
+        User user = userRepository.findById(currentUser.getId()).orElse(null);
+        if (user == null) {
+            return ResponseEntity.notFound().build();
+        }
+        String code = request.get("code");
+        if (user.getTwoFactorSecret() == null || !totpService.verifyCode(user.getTwoFactorSecret(), code)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid verification code."));
+        }
+        user.setTwoFactorEnabled(true);
+        userRepository.save(user);
+        return ResponseEntity.ok(Map.of("twoFactorEnabled", true, "message", "Two-factor authentication enabled."));
+    }
+
+    @PostMapping("/2fa/disable")
+    public ResponseEntity<?> disableTwoFactor(
+            @RequestBody Map<String, String> request,
+            @AuthenticationPrincipal User currentUser) {
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Unauthorized"));
+        }
+        User user = userRepository.findById(currentUser.getId()).orElse(null);
+        if (user == null) {
+            return ResponseEntity.notFound().build();
+        }
+        String password = request.get("password");
+        if (password == null || !passwordEncoder.matches(password, user.getPassword())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Current password is required to disable 2FA."));
+        }
+        user.setTwoFactorEnabled(false);
+        user.setTwoFactorSecret(null);
+        userRepository.save(user);
+        return ResponseEntity.ok(Map.of("twoFactorEnabled", false, "message", "Two-factor authentication disabled."));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> request) {
+        String identifier = request.get("identifier");
+        if (identifier != null && !identifier.isBlank()) {
+            String trimmed = identifier.trim();
+            userRepository.findByUsername(trimmed)
+                    .or(() -> userRepository.findByEmail(trimmed))
+                    .ifPresent(user -> {
+                        String code = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
+                        user.setResetTokenHash(sha256Hex(code));
+                        user.setResetTokenExpiresAt(Instant.now().plusSeconds(900));
+                        userRepository.save(user);
+                        boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
+                        if (!isProd) {
+                            log.info("[DEV] Password reset code generated for user '{}': {}", user.getUsername(), code);
+                        }
+                    });
+        }
+        return ResponseEntity.ok(Map.of(
+                "message",
+                "If an account matches that username or email, a 6-digit password reset code has been issued."
+        ));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> request) {
+        String identifier = request.get("identifier");
+        String code = request.get("code");
+        String newPassword = request.get("newPassword");
+
+        if (identifier == null || identifier.isBlank() || code == null || code.isBlank()
+                || newPassword == null || newPassword.length() < 8) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "message", "Username/email, 6-digit reset code, and a new password (min 8 chars) are required."
+            ));
+        }
+
+        String trimmed = identifier.trim();
+        User user = userRepository.findByUsername(trimmed)
+                .or(() -> userRepository.findByEmail(trimmed))
+                .orElse(null);
+        if (user == null || user.getResetTokenHash() == null || user.getResetTokenExpiresAt() == null
+                || user.getResetTokenExpiresAt().isBefore(Instant.now())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid or expired reset code."));
+        }
+
+        byte[] expected = user.getResetTokenHash().getBytes(StandardCharsets.UTF_8);
+        byte[] actual = sha256Hex(code.trim()).getBytes(StandardCharsets.UTF_8);
+        if (!MessageDigest.isEqual(expected, actual)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid or expired reset code."));
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setResetTokenHash(null);
+        user.setResetTokenExpiresAt(null);
+        userRepository.save(user);
+        return ResponseEntity.ok(Map.of("message", "Password has been reset successfully. You can now log in."));
+    }
+
+    private String sha256Hex(String value) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    @PutMapping("/password")
+    public ResponseEntity<?> updatePassword(
+            @RequestBody Map<String, String> request,
+            @AuthenticationPrincipal User currentUser) {
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Unauthorized"));
+        }
+
+        String currentPassword = request.get("currentPassword");
+        String newPassword = request.get("newPassword");
+
+        if (currentPassword == null || currentPassword.isEmpty() || newPassword == null || newPassword.length() < 8) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "Current password is required and new password must be at least 8 characters."));
+        }
+
+        User user = userRepository.findById(currentUser.getId()).orElse(null);
+        if (user == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Current password is incorrect."));
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        return ResponseEntity.ok(Map.of("message", "Password updated successfully."));
     }
 
     @PutMapping("/status")
@@ -293,6 +500,14 @@ public class AuthController {
             return ResponseEntity.ok(presence);
         }
         return ResponseEntity.badRequest().body("Presence not initialized");
+    }
+
+    @GetMapping("/presence")
+    public ResponseEntity<?> getMyPresence(@AuthenticationPrincipal User userDetails) {
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(presenceService.getUserPresence(userDetails.getId()));
     }
 }
 

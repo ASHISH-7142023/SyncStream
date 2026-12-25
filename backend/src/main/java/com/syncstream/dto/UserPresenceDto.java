@@ -1,5 +1,6 @@
 package com.syncstream.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.syncstream.model.PresenceStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -30,6 +31,7 @@ public class UserPresenceDto implements Serializable {
     private Instant lastSeen;
 
     // Spotify Rich Presence
+    @JsonProperty("isListening")
     private boolean isListening;
     private String spotifyTrackId;
     private String spotifyTrackName;

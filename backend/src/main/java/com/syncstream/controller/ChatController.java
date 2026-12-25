@@ -62,10 +62,17 @@ public class ChatController {
             return;
         }
 
-        // Authorize: check if user is a member of the room
-        if (!roomService.isMember(roomId, user.getId())) {
+        // Authorize: check membership, mute status, admin-only, READ_ONLY role, and slow mode
+        if (!roomService.canSendMessages(roomId, user.getId())) {
             log.warn("User {} is not authorized to send messages to room {}", user.getUsername(), roomId);
             return;
+        }
+        com.syncstream.model.Room room = roomService.getRoomById(roomId).orElse(null);
+        if (room != null && room.getSlowModeSeconds() > 0 && !roomService.isModerator(room, user.getId())) {
+            if (!messageService.consumeSlowModeToken(roomId, user.getId(), room.getSlowModeSeconds())) {
+                log.debug("Slow mode blocked message from {} in room {}", user.getUsername(), roomId);
+                return;
+            }
         }
 
         // Persist message to MongoDB
@@ -100,13 +107,12 @@ public class ChatController {
             return;
         }
 
-        Message updatedMessage = messageService.toggleReaction(messageId, emoji, user.getUsername());
-
-        // We can publish the updated message, or a special reaction event. Let's just publish the updated message.
-        // It will have the same sequenceNumber, so clients can just replace it or merge it.
-        // But to differentiate, maybe publish to a different channel, or just use the same channel and let the client handle updates.
-        // Publishing the updated message on the same channel works if the client merges by ID.
-        redisMessagePublisher.publish("syncstream:room:" + roomId, updatedMessage);
+        try {
+            Message updatedMessage = messageService.toggleReactionInRoom(roomId, messageId, emoji, user.getUsername());
+            redisMessagePublisher.publish("syncstream:room:" + roomId, updatedMessage);
+        } catch (Exception e) {
+            log.error("Failed to toggle reaction", e);
+        }
     }
 
     @MessageMapping("/rooms/{roomId}/message/edit")
@@ -128,7 +134,7 @@ public class ChatController {
         }
 
         try {
-            Message updatedMessage = messageService.editMessage(messageId, content, user.getId());
+            Message updatedMessage = messageService.editMessageInRoom(roomId, messageId, content, user.getId());
             redisMessagePublisher.publish("syncstream:room:" + roomId, updatedMessage);
         } catch (Exception e) {
             log.error("Failed to edit message", e);
@@ -153,7 +159,7 @@ public class ChatController {
         }
 
         try {
-            Message updatedMessage = messageService.deleteMessage(messageId, user.getId());
+            Message updatedMessage = messageService.deleteMessageInRoom(roomId, messageId, user.getId());
             redisMessagePublisher.publish("syncstream:room:" + roomId, updatedMessage);
         } catch (Exception e) {
             log.error("Failed to delete message", e);
@@ -250,7 +256,7 @@ public class ChatController {
         }
 
         try {
-            Message updatedMessage = messageService.votePoll(messageId, optionIndex, user.getId());
+            Message updatedMessage = messageService.votePollInRoom(roomId, messageId, optionIndex, user.getId());
             redisMessagePublisher.publish("syncstream:room:" + roomId, updatedMessage);
         } catch (Exception e) {
             log.error("Failed to vote on poll", e);
@@ -277,7 +283,7 @@ public class ChatController {
         }
 
         try {
-            Message updatedMessage = messageService.processGameMove(messageId, cellIndex, user.getId(), user.getUsername(), vsBot);
+            Message updatedMessage = messageService.processGameMoveInRoom(roomId, messageId, cellIndex, user.getId(), user.getUsername(), vsBot);
             redisMessagePublisher.publish("syncstream:room:" + roomId, updatedMessage);
         } catch (Exception e) {
             log.error("Failed to process game move", e);

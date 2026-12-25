@@ -48,6 +48,15 @@ public class User implements UserDetails {
 
     private Boolean notificationsEnabled;
 
+    @Builder.Default
+    private Boolean twoFactorEnabled = false;
+
+    private String twoFactorSecret;
+
+    private String resetTokenHash;
+
+    private Instant resetTokenExpiresAt;
+
     private PresenceStatus statusPreference;
 
     private String customStatusText;
@@ -59,6 +68,17 @@ public class User implements UserDetails {
     private String location;
 
     private String statusEmoji;
+
+    @Builder.Default
+    private Boolean isListening = false;
+
+    private String spotifyTrackId;
+
+    private String spotifyTrackName;
+
+    private String spotifyArtist;
+
+    private String spotifyAlbumArt;
 
     private String publicKey;
     

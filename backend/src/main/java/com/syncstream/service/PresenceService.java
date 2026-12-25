@@ -39,6 +39,22 @@ public class PresenceService {
         String key = PRESENCE_KEY_PREFIX + userId;
         UserPresenceDto existingPresence = (UserPresenceDto) redisTemplate.opsForValue().get(key);
 
+        boolean persistedListening = existingPresence != null
+                ? existingPresence.isListening()
+                : (user != null && Boolean.TRUE.equals(user.getIsListening()));
+        String persistedTrackId = existingPresence != null
+                ? existingPresence.getSpotifyTrackId()
+                : (user != null ? user.getSpotifyTrackId() : null);
+        String persistedTrackName = existingPresence != null
+                ? existingPresence.getSpotifyTrackName()
+                : (user != null ? user.getSpotifyTrackName() : null);
+        String persistedArtist = existingPresence != null
+                ? existingPresence.getSpotifyArtist()
+                : (user != null ? user.getSpotifyArtist() : null);
+        String persistedAlbumArt = existingPresence != null
+                ? existingPresence.getSpotifyAlbumArt()
+                : (user != null ? user.getSpotifyAlbumArt() : null);
+
         UserPresenceDto presence = UserPresenceDto.builder()
                 .userId(userId)
                 .username(username)
@@ -49,11 +65,11 @@ public class PresenceService {
                 .statusEmoji(statusEmoji)
                 .badges(badges)
                 .lastSeen(Instant.now())
-                .isListening(existingPresence != null && existingPresence.isListening())
-                .spotifyTrackId(existingPresence != null ? existingPresence.getSpotifyTrackId() : null)
-                .spotifyTrackName(existingPresence != null ? existingPresence.getSpotifyTrackName() : null)
-                .spotifyArtist(existingPresence != null ? existingPresence.getSpotifyArtist() : null)
-                .spotifyAlbumArt(existingPresence != null ? existingPresence.getSpotifyAlbumArt() : null)
+                .isListening(persistedListening)
+                .spotifyTrackId(persistedTrackId)
+                .spotifyTrackName(persistedTrackName)
+                .spotifyArtist(persistedArtist)
+                .spotifyAlbumArt(persistedAlbumArt)
                 .build();
 
         if (status == PresenceStatus.OFFLINE) {
@@ -66,11 +82,20 @@ public class PresenceService {
     }
 
     public UserPresenceDto updateSpotifyPresence(String userId, boolean isListening, String trackId, String trackName, String artist, String albumArt) {
+        User user = userRepository.findById(userId).orElse(null);
+        if (user != null) {
+            user.setIsListening(isListening);
+            user.setSpotifyTrackId(trackId);
+            user.setSpotifyTrackName(trackName);
+            user.setSpotifyArtist(artist);
+            user.setSpotifyAlbumArt(albumArt);
+            userRepository.save(user);
+        }
+
         String key = PRESENCE_KEY_PREFIX + userId;
         UserPresenceDto existingPresence = (UserPresenceDto) redisTemplate.opsForValue().get(key);
         
         if (existingPresence == null) {
-            User user = userRepository.findById(userId).orElse(null);
             if (user == null) return null;
             
             existingPresence = UserPresenceDto.builder()
@@ -116,6 +141,11 @@ public class PresenceService {
                     .customStatusText(customStatusText)
                     .statusEmoji(statusEmoji)
                     .badges(badges)
+                    .isListening(user != null && Boolean.TRUE.equals(user.getIsListening()))
+                    .spotifyTrackId(user != null ? user.getSpotifyTrackId() : null)
+                    .spotifyTrackName(user != null ? user.getSpotifyTrackName() : null)
+                    .spotifyArtist(user != null ? user.getSpotifyArtist() : null)
+                    .spotifyAlbumArt(user != null ? user.getSpotifyAlbumArt() : null)
                     .lastSeen(Instant.EPOCH)
                     .build();
         }

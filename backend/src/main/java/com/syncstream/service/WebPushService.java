@@ -78,6 +78,15 @@ public class WebPushService {
         pushSubscriptionRepository.deleteByEndpoint(endpoint);
     }
 
+    public void removeSubscriptionForUser(String userId, String endpoint) {
+        pushSubscriptionRepository.findByEndpoint(endpoint).ifPresent(sub -> {
+            if (!userId.equals(sub.getUserId())) {
+                throw new SecurityException("Not authorized to remove another user's push subscription");
+            }
+            pushSubscriptionRepository.deleteByEndpoint(endpoint);
+        });
+    }
+
     public void sendPushNotification(String userId, String payload) {
         if (pushService == null) {
             log.warn("Push notifications are disabled. Skipping push to {}", userId);

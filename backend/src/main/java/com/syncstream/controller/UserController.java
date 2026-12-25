@@ -76,7 +76,7 @@ public class UserController {
     }
 
     @GetMapping("/me/workspace-summary")
-    public ResponseEntity<Map<String, Long>> getWorkspaceSummary(@AuthenticationPrincipal User currentUser) {
+    public ResponseEntity<Map<String, Object>> getWorkspaceSummary(@AuthenticationPrincipal User currentUser) {
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -86,6 +86,7 @@ public class UserController {
 
         long messagesToday = 0L;
         long filesShared = 0L;
+        Map<String, Long> roomMessageCounts = new HashMap<>();
         if (!roomIds.isEmpty()) {
             Instant since = Instant.now().minus(24, ChronoUnit.HOURS);
             messagesToday = mongoTemplate.count(
@@ -94,11 +95,15 @@ public class UserController {
             filesShared = mongoTemplate.count(
                     Query.query(Criteria.where("roomId").in(roomIds).and("attachmentId").ne(null)),
                     Message.class);
+            for (String roomId : roomIds) {
+                roomMessageCounts.put(roomId, messageRepository.countByRoomId(roomId));
+            }
         }
 
         return ResponseEntity.ok(Map.of(
                 "messagesToday", messagesToday,
-                "filesShared", filesShared
+                "filesShared", filesShared,
+                "roomMessageCounts", roomMessageCounts
         ));
     }
 

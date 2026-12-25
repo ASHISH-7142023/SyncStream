@@ -14,15 +14,25 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 @Service
 /**
  * Core service for message persistence and real-time broadcasting.
  */
 public class MessageService {
+
+    private static final ScheduledExecutorService VANISH_SCHEDULER = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "syncstream-vanish-scheduler");
+        t.setDaemon(true);
+        return t;
+    });
 
     @Autowired
     private MessageRepository messageRepository;
@@ -84,6 +94,7 @@ public class MessageService {
                 .content(request.getContent())
                 .messageType(type)
                 .isVanishMode(request.isVanishMode())
+                .expiresAt(request.isVanishMode() ? Instant.now().plusSeconds(10) : null)
                 .createdAt(Instant.now())
                 .sequenceNumber(sequenceNumber)
                 .parentId(request.getParentId())
@@ -100,9 +111,16 @@ public class MessageService {
 
         Message savedMessage = messageRepository.save(message);
 
-        // Update thread metadata if this is a reply
+        if (savedMessage.isVanishMode() && savedMessage.getId() != null) {
+            scheduleVanishExpiration(savedMessage.getId(), roomId);
+        }
+
+        // Update thread metadata if this is a reply within the same room
         if (request.getParentId() != null) {
             messageRepository.findById(request.getParentId()).ifPresent(parentMsg -> {
+                if (!roomId.equals(parentMsg.getRoomId())) {
+                    return;
+                }
                 int count = parentMsg.getReplyCount() == null ? 0 : parentMsg.getReplyCount();
                 parentMsg.setReplyCount(count + 1);
                 parentMsg.setLastReplyAt(savedMessage.getCreatedAt());
@@ -171,7 +189,51 @@ public class MessageService {
         return seq;
     }
 
+    private void scheduleVanishExpiration(String messageId, String roomId) {
+        VANISH_SCHEDULER.schedule(() -> {
+            try {
+                messageRepository.findById(messageId).ifPresent(msg -> {
+                    if (!msg.isDeleted()) {
+                        msg.setDeleted(true);
+                        msg.setContent("");
+                        msg.setAttachmentId(null);
+                        msg.setFileName(null);
+                        msg.setReactions(new java.util.HashMap<>());
+                        Message expired = messageRepository.save(msg);
+                        try {
+                            String jsonMessage = objectMapper.writeValueAsString(expired);
+                            redisTemplate.convertAndSend("syncstream:room:" + roomId, jsonMessage);
+                        } catch (Exception ignored) {}
+                    }
+                });
+            } catch (Exception ignored) {}
+        }, 10, TimeUnit.SECONDS);
+    }
+
+    public boolean consumeSlowModeToken(String roomId, String userId, int slowModeSeconds) {
+        if (slowModeSeconds <= 0 || redisTemplate == null || redisTemplate.opsForValue() == null) {
+            return true;
+        }
+        String key = "syncstream:room:" + roomId + ":slow:" + userId;
+        Boolean allowed = redisTemplate.opsForValue().setIfAbsent(key, "1", Duration.ofSeconds(slowModeSeconds));
+        return !Boolean.FALSE.equals(allowed);
+    }
+
+    private Message requireMessageInRoom(String roomId, String messageId) {
+        Message message = messageRepository.findById(messageId)
+                .orElseThrow(() -> new IllegalArgumentException("Message not found"));
+        if (roomId == null || !roomId.equals(message.getRoomId())) {
+            throw new SecurityException("Message does not belong to this room");
+        }
+        return message;
+    }
+
     public List<Message> getReplies(String messageId) {
+        return messageRepository.findByParentIdOrderByCreatedAtAsc(messageId);
+    }
+
+    public List<Message> getRepliesInRoom(String roomId, String messageId) {
+        requireMessageInRoom(roomId, messageId);
         return messageRepository.findByParentIdOrderByCreatedAtAsc(messageId);
     }
 
@@ -179,6 +241,11 @@ public class MessageService {
         return messageRepository.findById(messageId)
                 .map(message -> applyReactionToggle(message, emoji, username))
                 .orElseThrow(() -> new IllegalArgumentException("Message not found"));
+    }
+
+    public Message toggleReactionInRoom(String roomId, String messageId, String emoji, String username) {
+        Message message = requireMessageInRoom(roomId, messageId);
+        return applyReactionToggle(message, emoji, username);
     }
 
     public Message toggleReactionForMember(String messageId, String emoji, String userId, String username) {
@@ -265,173 +332,210 @@ public class MessageService {
     }
 
     public Message editMessage(String messageId, String newContent, String userId) {
-        return messageRepository.findById(messageId).map(message -> {
-            if (!message.getSenderId().equals(userId)) {
-                throw new SecurityException("Not authorized to edit this message");
-            }
-            if (message.isDeleted()) {
-                throw new IllegalStateException("Cannot edit a deleted message");
-            }
-            message.setContent(newContent);
-            message.setEditedAt(Instant.now());
-            return messageRepository.save(message);
-        }).orElseThrow(() -> new IllegalArgumentException("Message not found"));
+        return messageRepository.findById(messageId)
+                .map(message -> applyEdit(message, newContent, userId))
+                .orElseThrow(() -> new IllegalArgumentException("Message not found"));
+    }
+
+    public Message editMessageInRoom(String roomId, String messageId, String newContent, String userId) {
+        Message message = requireMessageInRoom(roomId, messageId);
+        return applyEdit(message, newContent, userId);
+    }
+
+    private Message applyEdit(Message message, String newContent, String userId) {
+        if (!message.getSenderId().equals(userId)) {
+            throw new SecurityException("Not authorized to edit this message");
+        }
+        if (message.isDeleted()) {
+            throw new IllegalStateException("Cannot edit a deleted message");
+        }
+        message.setContent(newContent);
+        message.setEditedAt(Instant.now());
+        return messageRepository.save(message);
     }
 
     public Message deleteMessage(String messageId, String userId) {
-        return messageRepository.findById(messageId).map(message -> {
-            boolean isAuthor = message.getSenderId().equals(userId);
-            boolean isAuthorized = isAuthor;
+        return messageRepository.findById(messageId)
+                .map(message -> applyDelete(message, userId))
+                .orElseThrow(() -> new IllegalArgumentException("Message not found"));
+    }
 
-            if (!isAuthor) {
-                com.syncstream.model.Room room = roomRepository.findById(message.getRoomId()).orElse(null);
-                if (room != null) {
-                    boolean isOwner = room.getOwnerId().equals(userId);
-                    boolean isAdmin = room.getAdmins() != null && room.getAdmins().contains(userId);
-                    boolean isModerator = room.getModerators() != null && room.getModerators().contains(userId);
-                    if (isOwner || isAdmin || isModerator) {
-                        isAuthorized = true;
-                    }
+    public Message deleteMessageInRoom(String roomId, String messageId, String userId) {
+        Message message = requireMessageInRoom(roomId, messageId);
+        return applyDelete(message, userId);
+    }
+
+    private Message applyDelete(Message message, String userId) {
+        boolean isAuthor = message.getSenderId().equals(userId);
+        boolean isAuthorized = isAuthor;
+
+        if (!isAuthor) {
+            com.syncstream.model.Room room = roomRepository.findById(message.getRoomId()).orElse(null);
+            if (room != null) {
+                boolean isOwner = room.getOwnerId().equals(userId);
+                boolean isAdmin = room.getAdmins() != null && room.getAdmins().contains(userId);
+                boolean isModerator = room.getModerators() != null && room.getModerators().contains(userId);
+                if (isOwner || isAdmin || isModerator) {
+                    isAuthorized = true;
                 }
             }
+        }
 
-            if (!isAuthorized) {
-                throw new SecurityException("Not authorized to delete this message");
-            }
-            message.setDeleted(true);
-            message.setContent(""); // Clear content
-            message.setAttachmentId(null); // Clear attachments
-            message.setFileName(null);
-            message.setReactions(new java.util.HashMap<>()); // Clear reactions
-            return messageRepository.save(message);
-        }).orElseThrow(() -> new IllegalArgumentException("Message not found"));
+        if (!isAuthorized) {
+            throw new SecurityException("Not authorized to delete this message");
+        }
+        message.setDeleted(true);
+        message.setContent(""); // Clear content
+        message.setAttachmentId(null); // Clear attachments
+        message.setFileName(null);
+        message.setReactions(new java.util.HashMap<>()); // Clear reactions
+        return messageRepository.save(message);
     }
 
     public Message votePoll(String messageId, int optionIndex, String userId) {
-        return messageRepository.findById(messageId).map(message -> {
-            if (message.getMessageType() != MessageType.POLL || message.getPollData() == null) {
-                throw new IllegalArgumentException("Message is not a poll");
-            }
-            
-            com.syncstream.model.PollData pollData = message.getPollData();
-            if (optionIndex < 0 || optionIndex >= pollData.getOptions().size()) {
-                throw new IllegalArgumentException("Invalid option index");
-            }
+        return messageRepository.findById(messageId)
+                .map(message -> applyPollVote(message, optionIndex, userId))
+                .orElseThrow(() -> new IllegalArgumentException("Message not found"));
+    }
 
-            java.util.Map<Integer, List<String>> votes = pollData.getVotes();
-            if (votes == null) {
-                votes = new java.util.HashMap<>();
-                pollData.setVotes(votes);
-            }
+    public Message votePollInRoom(String roomId, String messageId, int optionIndex, String userId) {
+        Message message = requireMessageInRoom(roomId, messageId);
+        return applyPollVote(message, optionIndex, userId);
+    }
 
-            // If not multiple choice, remove the user's vote from any other option first
-            if (!pollData.isMultipleChoice()) {
-                for (java.util.Map.Entry<Integer, List<String>> entry : votes.entrySet()) {
-                    if (entry.getKey() != optionIndex) {
-                        entry.getValue().remove(userId);
-                    }
+    private Message applyPollVote(Message message, int optionIndex, String userId) {
+        if (message.getMessageType() != MessageType.POLL || message.getPollData() == null) {
+            throw new IllegalArgumentException("Message is not a poll");
+        }
+        
+        com.syncstream.model.PollData pollData = message.getPollData();
+        if (optionIndex < 0 || optionIndex >= pollData.getOptions().size()) {
+            throw new IllegalArgumentException("Invalid option index");
+        }
+
+        java.util.Map<Integer, List<String>> votes = pollData.getVotes();
+        if (votes == null) {
+            votes = new java.util.HashMap<>();
+            pollData.setVotes(votes);
+        }
+
+        // If not multiple choice, remove the user's vote from any other option first
+        if (!pollData.isMultipleChoice()) {
+            for (java.util.Map.Entry<Integer, List<String>> entry : votes.entrySet()) {
+                if (entry.getKey() != optionIndex) {
+                    entry.getValue().remove(userId);
                 }
             }
+        }
 
-            // Toggle the vote for this option
-            List<String> optionVotes = votes.getOrDefault(optionIndex, new java.util.ArrayList<>());
-            if (optionVotes.contains(userId)) {
-                optionVotes.remove(userId);
-            } else {
-                optionVotes.add(userId);
-            }
-            votes.put(optionIndex, optionVotes);
+        // Toggle the vote for this option
+        List<String> optionVotes = votes.getOrDefault(optionIndex, new java.util.ArrayList<>());
+        if (optionVotes.contains(userId)) {
+            optionVotes.remove(userId);
+        } else {
+            optionVotes.add(userId);
+        }
+        votes.put(optionIndex, optionVotes);
 
-            return messageRepository.save(message);
-        }).orElseThrow(() -> new IllegalArgumentException("Message not found"));
+        return messageRepository.save(message);
     }
+
     public Message processGameMove(String messageId, int cellIndex, String userId, String username) {
         return processGameMove(messageId, cellIndex, userId, username, false);
     }
 
     public Message processGameMove(String messageId, int cellIndex, String userId, String username, boolean vsBot) {
-        return messageRepository.findById(messageId).map(message -> {
-            if (message.getMessageType() != MessageType.GAME_TICTACTOE || message.getGameData() == null) {
-                throw new IllegalArgumentException("Message is not a Tic-Tac-Toe game");
+        return messageRepository.findById(messageId)
+                .map(message -> applyGameMove(message, cellIndex, userId, username, vsBot))
+                .orElseThrow(() -> new IllegalArgumentException("Message not found"));
+    }
+
+    public Message processGameMoveInRoom(String roomId, String messageId, int cellIndex, String userId, String username, boolean vsBot) {
+        Message message = requireMessageInRoom(roomId, messageId);
+        return applyGameMove(message, cellIndex, userId, username, vsBot);
+    }
+
+    private Message applyGameMove(Message message, int cellIndex, String userId, String username, boolean vsBot) {
+        if (message.getMessageType() != MessageType.GAME_TICTACTOE || message.getGameData() == null) {
+            throw new IllegalArgumentException("Message is not a Tic-Tac-Toe game");
+        }
+
+        com.syncstream.model.GameData game = message.getGameData();
+
+        if (game.isGameOver()) {
+            throw new IllegalStateException("Game is already over");
+        }
+
+        // Assign players if spots are open
+        if (game.getPlayer1Id() == null) {
+            game.setPlayer1Id(userId);
+            game.setPlayer1Name(username);
+            game.setCurrentTurnId(userId); // Player 1 starts
+        } else if (vsBot && game.getPlayer2Id() == null && userId.equals(game.getPlayer1Id())) {
+            game.setPlayer2Id("SYNCBOT");
+            game.setPlayer2Name("SyncBot 🤖");
+            if (game.getCurrentTurnId() == null) {
+                game.setCurrentTurnId(userId);
             }
-
-            com.syncstream.model.GameData game = message.getGameData();
-
-            if (game.isGameOver()) {
-                throw new IllegalStateException("Game is already over");
+        } else if (game.getPlayer2Id() == null && !userId.equals(game.getPlayer1Id())) {
+            game.setPlayer2Id(userId);
+            game.setPlayer2Name(username);
+            if (game.getCurrentTurnId() == null) {
+                game.setCurrentTurnId(userId);
             }
+        }
 
-            // Assign players if spots are open
-            if (game.getPlayer1Id() == null) {
-                game.setPlayer1Id(userId);
-                game.setPlayer1Name(username);
-                game.setCurrentTurnId(userId); // Player 1 starts
-            } else if (vsBot && game.getPlayer2Id() == null && userId.equals(game.getPlayer1Id())) {
-                game.setPlayer2Id("SYNCBOT");
-                game.setPlayer2Name("SyncBot 🤖");
-                if (game.getCurrentTurnId() == null) {
-                    game.setCurrentTurnId(userId);
-                }
-            } else if (game.getPlayer2Id() == null && !userId.equals(game.getPlayer1Id())) {
-                game.setPlayer2Id(userId);
-                game.setPlayer2Name(username);
-                if (game.getCurrentTurnId() == null) {
-                    game.setCurrentTurnId(userId);
-                }
-            }
+        // Check if user is a player
+        if (!userId.equals(game.getPlayer1Id()) && !userId.equals(game.getPlayer2Id())) {
+            throw new SecurityException("You are not a player in this game");
+        }
 
-            // Check if user is a player
-            if (!userId.equals(game.getPlayer1Id()) && !userId.equals(game.getPlayer2Id())) {
-                throw new SecurityException("You are not a player in this game");
-            }
+        // Check turn
+        if (!userId.equals(game.getCurrentTurnId())) {
+            throw new IllegalStateException("Not your turn");
+        }
 
-            // Check turn
-            if (!userId.equals(game.getCurrentTurnId())) {
-                throw new IllegalStateException("Not your turn");
-            }
+        // Validate move
+        if (cellIndex < 0 || cellIndex > 8 || game.getBoard().get(cellIndex) != null) {
+            throw new IllegalArgumentException("Invalid move");
+        }
 
-            // Validate move
-            if (cellIndex < 0 || cellIndex > 8 || game.getBoard().get(cellIndex) != null) {
-                throw new IllegalArgumentException("Invalid move");
-            }
+        String symbol = userId.equals(game.getPlayer1Id()) ? "X" : "O";
+        game.getBoard().set(cellIndex, symbol);
 
-            String symbol = userId.equals(game.getPlayer1Id()) ? "X" : "O";
-            game.getBoard().set(cellIndex, symbol);
-
-            // Check win/draw
-            String winner = checkTicTacToeWinner(game.getBoard());
-            if (winner != null) {
-                game.setGameOver(true);
-                game.setCurrentTurnId(null);
-                if (winner.equals("DRAW")) {
-                    game.setWinnerId("DRAW");
-                } else {
-                    game.setWinnerId(winner.equals("X") ? game.getPlayer1Id() : game.getPlayer2Id());
-                }
-            } else if ("SYNCBOT".equals(game.getPlayer2Id()) && userId.equals(game.getPlayer1Id())) {
-                int botMove = chooseBotMove(game.getBoard());
-                if (botMove != -1) {
-                    game.getBoard().set(botMove, "O");
-                    String botWinner = checkTicTacToeWinner(game.getBoard());
-                    if (botWinner != null) {
-                        game.setGameOver(true);
-                        game.setCurrentTurnId(null);
-                        if ("DRAW".equals(botWinner)) {
-                            game.setWinnerId("DRAW");
-                        } else {
-                            game.setWinnerId("X".equals(botWinner) ? game.getPlayer1Id() : "SYNCBOT");
-                        }
-                    } else {
-                        game.setCurrentTurnId(game.getPlayer1Id());
-                    }
-                }
+        // Check win/draw
+        String winner = checkTicTacToeWinner(game.getBoard());
+        if (winner != null) {
+            game.setGameOver(true);
+            game.setCurrentTurnId(null);
+            if (winner.equals("DRAW")) {
+                game.setWinnerId("DRAW");
             } else {
-                // Switch turn
-                game.setCurrentTurnId(userId.equals(game.getPlayer1Id()) ? game.getPlayer2Id() : game.getPlayer1Id());
+                game.setWinnerId(winner.equals("X") ? game.getPlayer1Id() : game.getPlayer2Id());
             }
+        } else if ("SYNCBOT".equals(game.getPlayer2Id()) && userId.equals(game.getPlayer1Id())) {
+            int botMove = chooseBotMove(game.getBoard());
+            if (botMove != -1) {
+                game.getBoard().set(botMove, "O");
+                String botWinner = checkTicTacToeWinner(game.getBoard());
+                if (botWinner != null) {
+                    game.setGameOver(true);
+                    game.setCurrentTurnId(null);
+                    if ("DRAW".equals(botWinner)) {
+                        game.setWinnerId("DRAW");
+                    } else {
+                        game.setWinnerId("X".equals(botWinner) ? game.getPlayer1Id() : "SYNCBOT");
+                    }
+                } else {
+                    game.setCurrentTurnId(game.getPlayer1Id());
+                }
+            }
+        } else {
+            // Switch turn
+            game.setCurrentTurnId(userId.equals(game.getPlayer1Id()) ? game.getPlayer2Id() : game.getPlayer1Id());
+        }
 
-            return messageRepository.save(message);
-        }).orElseThrow(() -> new IllegalArgumentException("Message not found"));
+        return messageRepository.save(message);
     }
 
     private int chooseBotMove(List<String> board) {

@@ -45,6 +45,9 @@ public class Message {
 
     private boolean isVanishMode;
 
+    @Indexed(expireAfter = "0s")
+    private Instant expiresAt;
+
     private Instant createdAt;
 
     private Long sequenceNumber;

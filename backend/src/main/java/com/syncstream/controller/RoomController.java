@@ -40,16 +40,22 @@ public class RoomController {
     private UserRepository userRepository;
 
     private RoomDto mapToDto(Room room, String currentUserId) {
+        boolean isMember = room.getMembers() != null && room.getMembers().contains(currentUserId);
         RoomDto dto = RoomDto.builder()
                 .id(room.getId())
                 .name(room.getName())
                 .description(room.getDescription())
                 .isDirectMessage(room.isDirectMessage())
                 .isVoiceChannel(room.isVoiceChannel())
+                .isPrivate(room.isPrivate())
+                .inviteCode(isMember ? room.getInviteCode() : null)
+                .onlyAdminsPost(room.isOnlyAdminsPost())
+                .slowModeSeconds(room.getSlowModeSeconds())
                 .ownerId(room.getOwnerId())
                 .members(room.getMembers())
                 .admins(room.getAdmins())
                 .bannedUsers(room.getBannedUsers())
+                .mutedUsers(room.getMutedUsers())
                 .createdAt(room.getCreatedAt())
                 .userRoles(room.getMemberRoles())
                 .memberRoles(room.getMemberRoles())
@@ -98,14 +104,21 @@ public class RoomController {
             @AuthenticationPrincipal User user) {
         String name = (String) request.get("name");
         String description = (String) request.get("description");
-        boolean isVoiceChannel = request.containsKey("isVoiceChannel") && (Boolean) request.get("isVoiceChannel");
+        boolean isVoiceChannel = Boolean.TRUE.equals(request.get("isVoiceChannel"));
+        boolean isPrivate = Boolean.TRUE.equals(request.get("isPrivate"));
+        boolean onlyAdminsPost = Boolean.TRUE.equals(request.get("onlyAdminsPost"));
+        int slowModeSeconds = request.get("slowModeSeconds") instanceof Number
+                ? ((Number) request.get("slowModeSeconds")).intValue()
+                : 0;
 
         if (name == null || name.trim().isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Room name cannot be empty"));
         }
 
         try {
-            Room room = roomService.createRoom(name.trim(), description, user.getId(), isVoiceChannel);
+            Room room = (!isPrivate && !onlyAdminsPost && slowModeSeconds <= 0)
+                    ? roomService.createRoom(name.trim(), description, user.getId(), isVoiceChannel)
+                    : roomService.createRoom(name.trim(), description, user.getId(), isVoiceChannel, isPrivate, onlyAdminsPost, slowModeSeconds);
             return ResponseEntity.status(HttpStatus.CREATED).body(room);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
@@ -116,7 +129,11 @@ public class RoomController {
     public ResponseEntity<List<RoomDto>> getAllRooms(@AuthenticationPrincipal User user) {
         List<Room> allRooms = roomService.getAllRooms();
         List<RoomDto> filtered = allRooms.stream()
-                .filter(room -> !room.isDirectMessage() || room.getMembers().contains(user.getId()))
+                .filter(room -> {
+                    boolean isMember = room.getMembers() != null && room.getMembers().contains(user.getId());
+                    if (room.isDirectMessage()) return isMember;
+                    return !room.isPrivate() || isMember;
+                })
                 .map(room -> mapToDto(room, user.getId()))
                 .collect(Collectors.toList());
         return ResponseEntity.ok(filtered);
@@ -187,9 +204,13 @@ public class RoomController {
     @PostMapping("/{roomId}/join")
     public ResponseEntity<?> joinRoom(
             @PathVariable String roomId,
+            @RequestBody(required = false) Map<String, String> body,
             @AuthenticationPrincipal User user) {
         try {
-            Room room = roomService.joinRoom(roomId, user.getId());
+            String inviteCode = body != null ? body.get("inviteCode") : null;
+            Room room = (inviteCode == null || inviteCode.isBlank())
+                    ? roomService.joinRoom(roomId, user.getId())
+                    : roomService.joinRoom(roomId, user.getId(), inviteCode);
             return ResponseEntity.ok(room);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
@@ -261,7 +282,13 @@ public class RoomController {
                     .body(Map.of("message", "You must be a member of the room to view replies"));
         }
 
-        return ResponseEntity.ok(messageService.getReplies(messageId));
+        try {
+            return ResponseEntity.ok(messageService.getRepliesInRoom(roomId, messageId));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     @GetMapping("/{roomId}/reads")
@@ -412,6 +439,36 @@ public class RoomController {
         try {
             Room room = roomService.unbanUser(roomId, targetUserId, user.getId());
             return ResponseEntity.ok(room);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{roomId}/mute/{targetUserId}")
+    public ResponseEntity<?> muteUser(
+            @PathVariable String roomId,
+            @PathVariable String targetUserId,
+            @AuthenticationPrincipal User user) {
+        try {
+            Room room = roomService.muteUser(roomId, targetUserId, user.getId());
+            return ResponseEntity.ok(mapToDto(room, user.getId()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{roomId}/unmute/{targetUserId}")
+    public ResponseEntity<?> unmuteUser(
+            @PathVariable String roomId,
+            @PathVariable String targetUserId,
+            @AuthenticationPrincipal User user) {
+        try {
+            Room room = roomService.unmuteUser(roomId, targetUserId, user.getId());
+            return ResponseEntity.ok(mapToDto(room, user.getId()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (SecurityException e) {

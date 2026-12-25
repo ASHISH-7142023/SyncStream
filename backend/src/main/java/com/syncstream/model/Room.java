@@ -43,6 +43,18 @@ public class Room {
     @JsonProperty("isVoiceChannel")
     private boolean isVoiceChannel = false;
 
+    @Builder.Default
+    @JsonProperty("isPrivate")
+    private boolean isPrivate = false;
+
+    private String inviteCode;
+
+    @Builder.Default
+    private boolean onlyAdminsPost = false;
+
+    @Builder.Default
+    private int slowModeSeconds = 0;
+
     private String ownerId;
 
     @Builder.Default
@@ -56,6 +68,9 @@ public class Room {
 
     @Builder.Default
     private Set<String> bannedUsers = new HashSet<>();
+
+    @Builder.Default
+    private Set<String> mutedUsers = new HashSet<>();
 
     @Builder.Default
     private List<CustomRole> customRoles = new ArrayList<>();

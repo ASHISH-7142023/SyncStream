@@ -12,6 +12,7 @@ import java.util.List;
  */
 public interface PushSubscriptionRepository extends MongoRepository<PushSubscription, String> {
     List<PushSubscription> findByUserId(String userId);
+    java.util.Optional<PushSubscription> findByEndpoint(String endpoint);
     void deleteByEndpoint(String endpoint);
     void deleteByUserId(String userId);
 }

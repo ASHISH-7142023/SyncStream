@@ -72,6 +72,9 @@ public class AuthControllerTest {
     @MockBean
     private com.syncstream.repository.RoomRepository roomRepository;
 
+    @MockBean
+    private com.syncstream.security.TotpService totpService;
+
     @Test
     public void testRegisterUser_Success() throws Exception {
         RegisterRequest request = new RegisterRequest();
@@ -180,5 +183,73 @@ public class AuthControllerTest {
         mockMvc.perform(get("/api/auth/me")
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void testUpdatePassword_ValidatesCurrentAndSavesEncodedNew() throws Exception {
+        User dbUser = User.builder().id("user-123").username("testuser").password("encodedOld").build();
+        when(userRepository.findById("user-123")).thenReturn(java.util.Optional.of(dbUser));
+        when(passwordEncoder.matches("wrongOld", "encodedOld")).thenReturn(false);
+        when(passwordEncoder.matches("correctOld", "encodedOld")).thenReturn(true);
+        when(passwordEncoder.encode("newSecret123")).thenReturn("encodedNew");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/auth/password")
+                        .with(csrf())
+                        .with(user(dbUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"wrongOld\",\"newPassword\":\"newSecret123\"}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/auth/password")
+                        .with(csrf())
+                        .with(user(dbUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"correctOld\",\"newPassword\":\"newSecret123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Password updated successfully."));
+
+        verify(userRepository).save(dbUser);
+    }
+
+    @Test
+    public void testLogin_EnforcesTwoFactorWhenEnabled() throws Exception {
+        User tfaUser = User.builder()
+                .id("user-2fa")
+                .username("alice")
+                .password("encoded")
+                .twoFactorEnabled(true)
+                .twoFactorSecret("JBSWY3DPEHPK3PXP")
+                .build();
+        Authentication auth = mock(Authentication.class);
+        when(auth.getPrincipal()).thenReturn(tfaUser);
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(auth);
+        when(userRepository.findById("user-2fa")).thenReturn(java.util.Optional.of(tfaUser));
+        when(totpService.verifyCode("JBSWY3DPEHPK3PXP", "123456")).thenReturn(true);
+        when(tokenProvider.generateToken(auth)).thenReturn("jwt-2fa");
+
+        // Missing code -> 401 with requiresTwoFactor
+        mockMvc.perform(post("/api/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"alice\",\"password\":\"pass\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.requiresTwoFactor").value(true));
+
+        // Valid code -> 200 OK
+        mockMvc.perform(post("/api/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"alice\",\"password\":\"pass\",\"twoFactorCode\":\"123456\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("jwt-2fa"));
+    }
+
+    @Test
+    public void testTotpService_GeneratesAndVerifiesCodes() {
+        com.syncstream.security.TotpService realTotp = new com.syncstream.security.TotpService();
+        String secret = realTotp.generateSecret();
+        String code = realTotp.generateCodeForCurrentWindow(secret);
+        org.junit.jupiter.api.Assertions.assertTrue(realTotp.verifyCode(secret, code));
+        org.junit.jupiter.api.Assertions.assertFalse(realTotp.verifyCode(secret, "000000".equals(code) ? "111111" : "000000"));
     }
 }

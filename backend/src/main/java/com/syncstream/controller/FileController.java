@@ -56,6 +56,9 @@ public class FileController {
                     "fileSize", file.getSize(),
                     "fileType", rawType != null ? rawType : MediaType.APPLICATION_OCTET_STREAM_VALUE
             ));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(java.util.Map.of("error", e.getMessage()));
         } catch (IOException e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(java.util.Map.of("error", "Could not store file"));

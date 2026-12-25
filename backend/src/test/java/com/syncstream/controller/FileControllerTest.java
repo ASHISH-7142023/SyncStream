@@ -78,4 +78,16 @@ public class FileControllerTest {
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("inline;")))
                 .andExpect(content().contentType("image/png"));
     }
+
+    @Test
+    void storeFile_rejectsBlockedExecutableExtensionAndInvalidIds() throws Exception {
+        com.syncstream.service.FileService realFileService = new com.syncstream.service.FileService(null);
+        org.springframework.mock.web.MockMultipartFile exeFile =
+                new org.springframework.mock.web.MockMultipartFile(
+                        "file", "malware.exe", "application/octet-stream", new byte[]{1, 2, 3});
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () ->
+                realFileService.storeFile(exeFile));
+        org.junit.jupiter.api.Assertions.assertNull(realFileService.getFile("not-a-valid-objectid"));
+    }
 }

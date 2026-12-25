@@ -187,5 +187,30 @@ class MessageServiceTest {
         assertFalse(updated.getPollData().getVotes().get(0).contains("user-1"));
         assertTrue(updated.getPollData().getVotes().get(1).contains("user-1"));
     }
+
+    @Test
+    void testCrossRoomActions_rejectMismatchedRoomId() {
+        Message foreignMsg = Message.builder()
+                .id("msg-room-a")
+                .roomId("room-a")
+                .senderId("user-1")
+                .messageType(MessageType.POLL)
+                .build();
+
+        when(messageRepository.findById("msg-room-a")).thenReturn(Optional.of(foreignMsg));
+
+        assertThrows(SecurityException.class, () ->
+                messageService.toggleReactionInRoom("room-b", "msg-room-a", "👍", "user-2"));
+        assertThrows(SecurityException.class, () ->
+                messageService.editMessageInRoom("room-b", "msg-room-a", "hacked", "user-1"));
+        assertThrows(SecurityException.class, () ->
+                messageService.deleteMessageInRoom("room-b", "msg-room-a", "user-1"));
+        assertThrows(SecurityException.class, () ->
+                messageService.votePollInRoom("room-b", "msg-room-a", 0, "user-2"));
+        assertThrows(SecurityException.class, () ->
+                messageService.processGameMoveInRoom("room-b", "msg-room-a", 0, "user-2", "Sam", false));
+        assertThrows(SecurityException.class, () ->
+                messageService.getRepliesInRoom("room-b", "msg-room-a"));
+    }
 }
 

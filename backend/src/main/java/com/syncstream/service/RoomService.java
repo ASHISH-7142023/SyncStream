@@ -20,18 +20,31 @@ public class RoomService {
     private RoomRepository roomRepository;
 
     public Room createRoom(String name, String description, String ownerId, boolean isVoiceChannel) {
+        return createRoom(name, description, ownerId, isVoiceChannel, false, false, 0);
+    }
+
+    public Room createRoom(String name, String description, String ownerId, boolean isVoiceChannel,
+                           boolean isPrivate, boolean onlyAdminsPost, int slowModeSeconds) {
         if (roomRepository.existsByName(name)) {
             throw new IllegalArgumentException("Room name already exists");
         }
+        String inviteCode = isPrivate
+                ? java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16)
+                : null;
         Room room = Room.builder()
                 .name(name)
                 .description(description)
                 .ownerId(ownerId)
                 .isVoiceChannel(isVoiceChannel)
+                .isPrivate(isPrivate)
+                .inviteCode(inviteCode)
+                .onlyAdminsPost(onlyAdminsPost)
+                .slowModeSeconds(Math.max(0, slowModeSeconds))
                 .members(new HashSet<>())
                 .admins(new HashSet<>())
                 .moderators(new HashSet<>())
                 .bannedUsers(new HashSet<>())
+                .mutedUsers(new HashSet<>())
                 .createdAt(Instant.now())
                 .build();
         
@@ -114,6 +127,10 @@ public class RoomService {
     }
 
     public Room joinRoom(String roomId, String userId) {
+        return joinRoom(roomId, userId, null);
+    }
+
+    public Room joinRoom(String roomId, String userId, String inviteCode) {
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new IllegalArgumentException("Room not found"));
 
@@ -121,8 +138,14 @@ public class RoomService {
             throw new SecurityException("Cannot join a direct message room");
         }
         
-        if (room.getBannedUsers().contains(userId)) {
+        if (room.getBannedUsers() != null && room.getBannedUsers().contains(userId)) {
             throw new SecurityException("You are banned from this room");
+        }
+
+        if (room.isPrivate() && (room.getMembers() == null || !room.getMembers().contains(userId))) {
+            if (room.getInviteCode() == null || !room.getInviteCode().equals(inviteCode)) {
+                throw new SecurityException("This room is private. A valid invite link is required to join.");
+            }
         }
         
         room.getMembers().add(userId);
@@ -187,6 +210,60 @@ public class RoomService {
             return false;
         }
         return isModerator(room, userId) || hasCustomPermission(room, userId, "PIN_MESSAGES");
+    }
+
+    public boolean canMuteUsers(Room room, String userId) {
+        if (room == null || userId == null) {
+            return false;
+        }
+        return isModerator(room, userId) || hasCustomPermission(room, userId, "MUTE_USERS");
+    }
+
+    public Room muteUser(String roomId, String targetUserId, String requesterId) {
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new IllegalArgumentException("Room not found"));
+        if (!canMuteUsers(room, requesterId)) {
+            throw new SecurityException("You do not have permission to mute users");
+        }
+        if (room.getOwnerId().equals(targetUserId)) {
+            throw new SecurityException("Cannot mute the room owner");
+        }
+        if (isAdmin(room, targetUserId) && !isOwner(room, requesterId)) {
+            throw new SecurityException("Only the owner can mute an Admin");
+        }
+        if (isModerator(room, targetUserId) && !isAdmin(room, requesterId)) {
+            throw new SecurityException("Only an Admin can mute a Moderator");
+        }
+        if (room.getMutedUsers() == null) {
+            room.setMutedUsers(new HashSet<>());
+        }
+        room.getMutedUsers().add(targetUserId);
+        return roomRepository.save(room);
+    }
+
+    public Room unmuteUser(String roomId, String targetUserId, String requesterId) {
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new IllegalArgumentException("Room not found"));
+        if (!canMuteUsers(room, requesterId)) {
+            throw new SecurityException("You do not have permission to unmute users");
+        }
+        if (room.getMutedUsers() != null) {
+            room.getMutedUsers().remove(targetUserId);
+        }
+        return roomRepository.save(room);
+    }
+
+    public boolean canSendMessages(String roomId, String userId) {
+        if (roomId == null || userId == null) {
+            return false;
+        }
+        return roomRepository.findById(roomId)
+                .map(room -> room.getMembers() != null
+                        && room.getMembers().contains(userId)
+                        && (room.getMutedUsers() == null || !room.getMutedUsers().contains(userId))
+                        && (!room.isOnlyAdminsPost() || isModerator(room, userId))
+                        && (isModerator(room, userId) || !hasCustomPermission(room, userId, "READ_ONLY")))
+                .orElse(false);
     }
 
     private boolean hasCustomPermission(Room room, String userId, String permission) {
