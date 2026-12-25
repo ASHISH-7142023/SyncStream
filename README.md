@@ -43,12 +43,13 @@
 
 | Feature | Description |
 | :--- | :--- |
-| 💬 **Real-Time Messaging** | Built on **STOMP over WebSockets** for instant, full-duplex message delivery. |
-| 🛡️ **End-to-End Encryption** | Messages and files are securely encrypted using the **WebCrypto API** locally. Only authenticated participants can decrypt them. |
-| 🎨 **Premium Modern UI** | A sleek, dark-themed responsive user interface built with **React, Vite, and Tailwind CSS**. |
-| 🚀 **Scalable Architecture** | **Spring Boot** backend backed by **MongoDB** (persistence) and **Redis** (high-throughput pub/sub). |
-| 📁 **Secure File Sharing** | Upload and share files within rooms securely, with chunked processing and local decryption via **GridFS**. |
-| 🔑 **Robust Authentication** | **JWT-based** stateless authentication and secure cryptographic session management. |
+| 💬 **Real-Time Messaging & Threads** | **STOMP over WebSockets** + **Redis Pub/Sub** with threaded replies, reactions, bookmarks, pinning, unread counts, typing indicators, Jump-to-Latest banner, and **Vanish Mode** (10s server-side TTL + live countdown). |
+| 🎙️ **Voice Lounges & P2P Calls** | Discord-style persistent drop-in **Voice Lounges** (`isVoiceChannel`) with live participant avatars and Push-to-Talk, plus **WebRTC** video calls & screen sharing with configurable STUN/TURN ICE relays (`VITE_TURN_*`). |
+| 🎨 **Collaborative Tools & Games** | Shared real-time **Whiteboard** canvas, **Polls**, **Tic-Tac-Toe** (PvP & SyncBot AI), integrated **Skribbl.io** (`/skribbl`), and slash commands (`/poll`, `/skribbl`, `/tictactoe`, `/shrug`, `/addemoji`, `/gif`, `/help`). |
+| 🔒 **Rooms, RBAC & Moderation** | Public & **Private** (`isPrivate`) rooms with invite-code verification (`/invite/:roomId?invite=...`), custom roles (`PIN_MESSAGES`, `MUTE_USERS`, `READ_ONLY`, `MANAGE_WEBHOOKS`), admin-only mode, Redis slow mode, kick/ban/mute, and cross-room IDOR protection. |
+| 🔑 **Auth, TOTP 2FA & Recovery** | Stateless **JWT** auth, RFC 6238 **TOTP 2FA** setup/enforcement, hashed 6-digit password reset (`/api/auth/forgot-password`, `/api/auth/reset-password`), custom avatars, and MongoDB-persisted Listening Rich Presence. |
+| 🛡️ **End-to-End Encryption** | Local **WebCrypto API** key wrapping (AES-GCM) and encrypted file/message exchange for Direct Messages so plaintext never leaves trusted peers. |
+| 📁 **Hardened Media & Web Push** | Authenticated **MongoDB GridFS** file sharing (`25 MB` max upload, ObjectId checks, executable filtering, `nosniff`, forced download for SVG/HTML) plus optional **VAPID Web Push** notifications. |
 
 ---
 
@@ -145,36 +146,41 @@ graph TD
 
     %% Authentication Flow
     AuthCheck -->|No| AuthPage["Authentication Page"]
-    AuthPage --> Login["Login Form"]
+    AuthPage --> Login["Login & Optional 2FA"]
+    AuthPage --> Reset["Forgot / Reset Password"]
     AuthPage --> Register["Register Form"]
     
-    Register --> |Derive Encryption Keys| Login
-    Login --> |Store JWT & Unlock Keys| Dashboard["Dashboard / Home"]
+    Register -->|"Derive Encryption Keys"| Login
+    Reset -->|"6-Digit Recovery Code"| Login
+    Login -->|"Store JWT & Unlock Keys"| Dashboard["Dashboard / Home"]
     
     %% Dashboard Flow
     AuthCheck -->|Yes| Dashboard
     
-    Dashboard --> CreateRoom("➕ Create New Room")
-    Dashboard --> JoinRoom("🔗 Join Room via Code")
-    Dashboard --> SelectRoom("💬 Select Existing Room")
-    Dashboard --> Profile("👤 View Profile")
+    Dashboard --> CreateRoom("➕ Create Public / Private Room")
+    Dashboard --> JoinRoom("🔗 Join via Room / Invite Link")
+    Dashboard --> SelectRoom("💬 Select Room or Voice Lounge")
+    Dashboard --> Friends("🤝 Friends & Direct Messages")
+    Dashboard --> Profile("👤 Profile, Rich Presence & 2FA")
 
     %% Room Interactions
-    SelectRoom --> RoomChat["Room Chat Interface"]
+    SelectRoom --> RoomChat["Room Chat & Voice Interface"]
     CreateRoom --> RoomChat
     JoinRoom --> RoomChat
+    Friends --> RoomChat
 
     %% Inside the Room
     subgraph Room Activity
-        RoomChat --> ConnectWS(("Connect WebSocket"))
-        ConnectWS --> Decrypt["Decrypt Message History"]
-        RoomChat --> SendMsg["Type & Send Message"]
-        RoomChat --> UploadFile["Encrypt & Upload File"]
-        RoomChat --> ViewMembers["View Active Participants"]
+        RoomChat --> ConnectWS(("Connect STOMP WebSocket"))
+        ConnectWS --> Decrypt["Decrypt DM History & Sync Unreads"]
+        RoomChat --> SendMsg["Messages, Threads, Polls & Vanish Mode"]
+        RoomChat --> Collab["Whiteboard, WebRTC Call & Skribbl"]
+        RoomChat --> UploadFile["Upload Encrypted Media (GridFS)"]
+        RoomChat --> ModTools["Roles, Mute / Kick / Ban & Webhooks"]
     end
 
     %% Profile & Settings
-    Profile --> EditProfile["Edit Display Name / Avatar"]
+    Profile --> EditProfile["Edit Profile, Listening Presence & TOTP 2FA"]
     Profile --> Logout["Logout & Clear Session"]
     Logout --> AuthPage
 
@@ -185,8 +191,8 @@ graph TD
     classDef terminal fill:#ef4444,stroke:#7f1d1d,stroke-width:2px,color:#fff;
     classDef connection fill:#059669,stroke:#047857,stroke-width:2px,color:#fff;
 
-    class Dashboard,RoomChat,AuthPage,Profile page;
-    class CreateRoom,JoinRoom,SelectRoom,Login,Register,SendMsg,UploadFile,ViewMembers,EditProfile action;
+    class Dashboard,RoomChat,AuthPage,Profile,Friends page;
+    class CreateRoom,JoinRoom,SelectRoom,Login,Reset,Register,SendMsg,Collab,UploadFile,ModTools,EditProfile action;
     class AuthCheck logic;
     class Logout terminal;
     class ConnectWS,Decrypt connection;
@@ -197,76 +203,73 @@ graph TD
 ## 📂 Project Directory Structure
 
 ```text
-├── backend/               # Spring Boot server implementation
-│   ├── src/main/java/     # Application logic (Controllers, Config, Models, Services)
-│   ├── src/main/resources/# application.yml & core backend properties
-│   ├── pom.xml            # Maven project object model & dependencies
-│   └── Dockerfile         # Backend container build definition
-├── frontend/              # Single Page Application frontend
-│   ├── public/            # Static assets (images, icons)
+├── backend/               # Spring Boot 3.3 (Java 21) server
+│   ├── src/main/java/com/syncstream/
+│   │   ├── config/        # SecurityConfig, WebSocketConfig, Redis/Mongo setup
+│   │   ├── controller/    # REST & STOMP controllers (Auth, Chat, Room, Whiteboard, WebPush, File, Webhook)
+│   │   ├── dto/           # API & WebSocket DTOs (RoomDto, UserPresenceDto, WebRtcSignalDto, etc.)
+│   │   ├── model/         # MongoDB entities (User, Room, Message, WhiteboardSession, etc.)
+│   │   ├── pubsub/        # Redis Pub/Sub publishers & listeners
+│   │   ├── repository/    # Spring Data MongoDB repositories
+│   │   ├── security/      # JWT provider, TotpService (2FA), WebSocketAuthInterceptor
+│   │   └── service/       # RoomService, MessageService, PresenceService, VoiceLoungeService, FileService
+│   ├── src/main/resources/# application.yml (MongoDB, Redis, multipart 25MB, actuator health/info)
+│   ├── src/test/java/     # JUnit 5 & Spring MockMvc controller/service tests
+│   └── pom.xml            # Maven configuration & dependencies
+├── frontend/              # React 19 + TypeScript + Vite SPA
+│   ├── public/            # Static assets, icons, service-worker.js, demo preview
+│   ├── cypress/           # E2E specs (auth, room messaging, voice lounge, collaboration)
 │   ├── src/
-│   │   ├── components/    # Reusable React components (UI elements, modals, chat bubbles)
-│   │   ├── context/       # Global state providers (Authentication, WebSocket SocketContext)
-│   │   ├── hooks/         # Custom React hooks (Health checks, dynamic state)
-│   │   ├── pages/         # Full-page views (Dashboard, Room Chat, Login/Register)
-│   │   ├── services/      # Axios API clients & E2EE Cryptography engines
-│   │   ├── index.css      # Core tailwind directives, CSS variables, & design tokens
-│   │   └── main.tsx       # SPA bootstrap entrypoint
-│   ├── nginx.conf         # Production Nginx reverse proxy configuration
-│   ├── package.json       # Node dependency manifests & build scripts
-│   └── Dockerfile         # Frontend static serving container definition (Nginx)
-├── .github/workflows/     # CI/CD GitHub Actions pipelines
+│   │   ├── components/    # Chat, Whiteboard, VideoCall/VideoGrid, SkribblPanel, Modals, ThreadPanel
+│   │   ├── context/       # AuthContext, SocketContext, VoiceLoungeContext, WebRTCContext, Toast/Notifications
+│   │   ├── hooks/         # Custom React hooks (useHealthCheck, etc.)
+│   │   ├── pages/         # Landing, Login/Register, Dashboard, Rooms, RoomChat, Invite, Friends, Profile, About
+│   │   ├── services/      # Axios API client (with JWT interceptor), fileService, cryptoService, pushService
+│   │   ├── utils/         # Room, avatar, and Skribbl helper utilities + Vitest specs
+│   │   └── vite.config.ts # Vite build & chunk-splitting config + Vitest setup
+│   ├── nginx.conf         # Production Nginx reverse proxy (/api & /ws)
+│   ├── package.json       # Scripts (dev, lint/oxlint, build, test/vitest, cypress)
+│   └── Dockerfile         # Multi-stage frontend Nginx image
+├── .github/workflows/     # CI/CD GitHub Actions pipeline (ci.yml)
+├── .env.example           # Template for backend, WebRTC TURN, VAPID, and Giphy env vars
 ├── docker-compose.yml     # Multi-container orchestration (Backend, Frontend, MongoDB, Redis)
-└── ARCHITECTURE.md        # Detailed infrastructure & cryptographic documentation
+└── ARCHITECTURE.md        # Infrastructure & cryptographic architecture notes
 ```
 
 ---
 
-## 🚀 Installation & Local Development
+## ⚙️ Installation & Local Development
 
 ### Prerequisites
-*   Node.js (v20 or higher)
-*   Java 21+ & Maven
-*   Docker Desktop (for containerized deployment)
-*   MongoDB instance (local or cloud like Atlas)
-*   Redis instance (local or cloud like Upstash)
+*   Node.js (v20+ / CI uses v22)
+*   Java 21+ & Maven 3.9+
+*   Docker Desktop (optional, for containerized deployment)
+*   MongoDB instance (`localhost:27017` or MongoDB Atlas)
+*   Redis instance (`localhost:6379` or Upstash Redis)
 
 ### 1. Environment Configuration
-Create environment files in both the frontend and backend directories.
+Copy `.env.example` or set the corresponding environment variables before launching in production (`SPRING_PROFILES_ACTIVE=prod`):
 
-**Backend (`backend/src/main/resources/application.yml`) overrides:**
-```yaml
-spring:
-  data:
-    mongodb:
-      uri: mongodb+srv://<username>:<password>@<cluster-url>/syncstream?retryWrites=true&w=majority
-    redis:
-      host: <your-redis-host>.upstash.io
-      port: <redis-port>
-      password: <your-redis-password>
+*   **Backend:** `PORT` (`8080`), `SPRING_DATA_MONGODB_URI`, `SPRING_DATA_REDIS_HOST`, `SPRING_DATA_REDIS_PORT`, `SPRING_DATA_REDIS_PASSWORD`, `JWT_SECRET` (>= 32-byte key in prod), `JWT_EXPIRATION`, `FRONTEND_URL`, plus optional `GIPHY_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`.
+*   **Frontend:** `VITE_API_BASE_URL`, `VITE_WS_URL`, and optional WebRTC relay config (`VITE_STUN_URL`, `VITE_TURN_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL`).
 
-app:
-  jwt:
-    secret: <your_highly_secure_base64_jwt_secret_key>
-```
 > [!NOTE]
-> If you are running locally without cloud services, you can omit these environment overrides or point them to `localhost:27017` and `localhost:6379`.
+> For local development against default services (`localhost:27017`, `localhost:6379`, and `http://localhost:5173`), backend defaults work out of the box without custom overrides.
 
 ### 2. Running the Backend Server
-Navigate to the backend directory and run the Spring Boot application:
 ```bash
 cd backend
 mvn spring-boot:run
 ```
+*(Run `mvn test` or `mvn clean verify` to execute all 75 backend tests.)*
 
 ### 3. Running the Frontend Server
-Open a new terminal, navigate to the frontend directory, install dependencies, and launch the Vite development server:
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Open your browser and navigate to `http://localhost:5173` to preview the application.
+Open `http://localhost:5173` in your browser. For checks, run `npm run lint` (`oxlint`), `npm run test -- --run` (Vitest), and `npm run build` (`tsc -b && vite build`).
 
 ---
 
@@ -298,9 +301,9 @@ docker compose up -d --build
 
 SyncStream uses GitHub Actions for Continuous Integration. The pipeline automatically runs on every push and pull request to the `main` branch.
 
-The workflow (`.github/workflows/ci.yml`) consists of two main jobs:
-*   **Backend Build**: Sets up Java 21 and a temporary MongoDB/Redis service environment, runs all Spring Boot unit and integration tests, and builds the backend Docker image.
-*   **Frontend Build**: Sets up Node.js 22, installs dependencies and runs unit tests (Vitest), builds the React production bundle, executes Cypress End-to-End (E2E) tests, and builds the frontend Nginx Docker image.
+The workflow ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) consists of two main jobs:
+*   **Build Backend**: Sets up Java 21 with MongoDB and Redis service containers, runs `mvn clean verify` (unit & controller integration tests), and builds the `syncstream-backend:latest` Docker image.
+*   **Build Frontend**: Sets up Node.js 22, installs dependencies (`npm ci`), runs `npm run lint` (`oxlint`), executes unit tests (`npm run test -- --run` with Vitest), builds the production Vite bundle (`npm run build`), runs Cypress E2E specs against the live dev server, and builds the `syncstream-frontend:latest` Nginx Docker image.
 
 ---
 
@@ -311,7 +314,7 @@ To ensure absolute privacy, the backend never sees plaintext messages or private
 * Private keys are generated locally using the `WebCrypto API` and are wrapped (encrypted) symmetrically using AES-GCM derived from the user's password.
 * Room keys are symmetric AES keys encrypted individually for every authorized participant's public key.
 
-For complete documentation on the architecture and security model, please refer to the [ARCHITECTURE.md](file:///d:/ASHISH%20GITHUB/SyncStream/ARCHITECTURE.md).
+For complete documentation on the architecture and security model, please refer to [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
 
