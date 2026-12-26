@@ -1,4 +1,11 @@
 # Production Spring profile: requires explicit secrets from environment variables (fail fast if omitted).
+server:
+  forward-headers-strategy: native
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+
 spring:
   data:
     mongodb:
@@ -8,6 +15,17 @@ spring:
       port: ${SPRING_DATA_REDIS_PORT:6379}
       password: ${SPRING_DATA_REDIS_PASSWORD:}
 
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoint:
+    health:
+      show-details: when-authorized
+
 app:
   giphy:
     api-key: ${GIPHY_API_KEY:}
@@ -16,6 +34,13 @@ app:
     expiration: ${JWT_EXPIRATION:86400000}
   cors:
     allowed-origins: ${FRONTEND_URL}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+  email:
+    resend-api-key: ${RESEND_API_KEY:}
+    from: ${MAIL_FROM:no-reply@syncstream.app}
+    webhook-url: ${EMAIL_WEBHOOK_URL:}
+    webhook-token: ${EMAIL_WEBHOOK_TOKEN:}
 
 vapid:
   public.key: ${VAPID_PUBLIC_KEY:}

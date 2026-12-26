@@ -58,7 +58,6 @@ class PresenceServiceTest {
     void testUpdateUserStatus_Online() {
         when(userRepository.findById(userId)).thenReturn(Optional.of(mockUser));
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get(presenceKey)).thenReturn(null);
 
         UserPresenceDto result = presenceService.updateUserStatus(userId, PresenceStatus.ONLINE);
 
@@ -73,8 +72,6 @@ class PresenceServiceTest {
     @Test
     void testUpdateUserStatus_Offline() {
         when(userRepository.findById(userId)).thenReturn(Optional.of(mockUser));
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get(presenceKey)).thenReturn(null);
 
         UserPresenceDto result = presenceService.updateUserStatus(userId, PresenceStatus.OFFLINE);
 
@@ -114,27 +111,6 @@ class PresenceServiceTest {
         assertEquals(PresenceStatus.OFFLINE, result.getStatus());
         assertEquals("test_user", result.getUsername());
         assertEquals(Instant.EPOCH, result.getLastSeen());
-    }
-
-    @Test
-    void testUpdateSpotifyPresence() {
-        UserPresenceDto cachedPresence = UserPresenceDto.builder()
-                .userId(userId)
-                .status(PresenceStatus.ONLINE)
-                .build();
-                
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get(presenceKey)).thenReturn(cachedPresence);
-
-        UserPresenceDto result = presenceService.updateSpotifyPresence(
-                userId, true, "track123", "Song Title", "Artist", "album.jpg");
-
-        assertNotNull(result);
-        assertTrue(result.isListening());
-        assertEquals("track123", result.getSpotifyTrackId());
-        assertEquals("Song Title", result.getSpotifyTrackName());
-        
-        verify(valueOperations).set(eq(presenceKey), eq(cachedPresence), eq(60L), eq(TimeUnit.SECONDS));
     }
 
     @Test

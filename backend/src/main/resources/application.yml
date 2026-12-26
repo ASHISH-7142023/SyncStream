@@ -30,6 +30,13 @@ app:
     expiration: ${JWT_EXPIRATION:86400000} # 24 hours in ms
   cors:
     allowed-origins: ${FRONTEND_URL:http://localhost:5173}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+  email:
+    resend-api-key: ${RESEND_API_KEY:}
+    from: ${MAIL_FROM:no-reply@syncstream.app}
+    webhook-url: ${EMAIL_WEBHOOK_URL:}
+    webhook-token: ${EMAIL_WEBHOOK_TOKEN:}
 
 vapid:
   public.key: ${VAPID_PUBLIC_KEY:}

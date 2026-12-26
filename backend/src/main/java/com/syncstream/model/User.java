@@ -69,17 +69,6 @@ public class User implements UserDetails {
 
     private String statusEmoji;
 
-    @Builder.Default
-    private Boolean isListening = false;
-
-    private String spotifyTrackId;
-
-    private String spotifyTrackName;
-
-    private String spotifyArtist;
-
-    private String spotifyAlbumArt;
-
     private String publicKey;
     
     private String encryptedPrivateKey;

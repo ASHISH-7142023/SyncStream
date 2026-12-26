@@ -77,6 +77,9 @@ public class AuthController {
     @Autowired
     private Environment environment;
 
+    @Autowired(required = false)
+    private com.syncstream.service.PasswordResetEmailService passwordResetEmailService;
+
     @PostMapping("/register")
     public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
         if (userRepository.existsByUsername(registerRequest.getUsername())) {
@@ -353,9 +356,13 @@ public class AuthController {
                         user.setResetTokenHash(sha256Hex(code));
                         user.setResetTokenExpiresAt(Instant.now().plusSeconds(900));
                         userRepository.save(user);
+                        boolean sent = passwordResetEmailService != null
+                                && passwordResetEmailService.sendResetCode(user.getEmail(), user.getUsername(), code);
                         boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
-                        if (!isProd) {
+                        if (!sent && !isProd) {
                             log.info("[DEV] Password reset code generated for user '{}': {}", user.getUsername(), code);
+                        } else if (!sent && isProd) {
+                            log.warn("Password reset requested for '{}' but no email provider is configured.", user.getUsername());
                         }
                     });
         }
@@ -474,32 +481,6 @@ public class AuthController {
         redisMessagePublisher.publish("syncstream:presence", presence);
 
         return ResponseEntity.ok(presence);
-    }
-
-    @PutMapping("/spotify")
-    public ResponseEntity<?> updateSpotify(
-            @AuthenticationPrincipal User userDetails,
-            @RequestBody Map<String, Object> request) {
-            
-        User user = userRepository.findById(userDetails.getId()).orElse(null);
-        if (user == null) {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-        }
-
-        boolean isListening = Boolean.TRUE.equals(request.get("isListening"));
-        String trackId = (String) request.get("spotifyTrackId");
-        String trackName = (String) request.get("spotifyTrackName");
-        String artist = (String) request.get("spotifyArtist");
-        String albumArt = (String) request.get("spotifyAlbumArt");
-
-        UserPresenceDto presence = presenceService.updateSpotifyPresence(
-                user.getId(), isListening, trackId, trackName, artist, albumArt);
-                
-        if (presence != null) {
-            redisMessagePublisher.publish("syncstream:presence", presence);
-            return ResponseEntity.ok(presence);
-        }
-        return ResponseEntity.badRequest().body("Presence not initialized");
     }
 
     @GetMapping("/presence")
