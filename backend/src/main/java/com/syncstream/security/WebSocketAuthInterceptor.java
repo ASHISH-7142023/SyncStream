@@ -30,7 +30,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private static final Pattern ROOM_TOPIC_PATTERN = Pattern.compile("^/topic/rooms/([^/]+)(?:/(?:typing|reads|webrtc))?$");
     private static final Pattern WHITEBOARD_TOPIC_PATTERN = Pattern.compile("^/topic/room\\.([^/.]+)\\.whiteboard$");
     private static final Pattern VOICE_SIGNAL_TOPIC_PATTERN = Pattern.compile("^/topic/voice-lounges/([^/]+)/signal$");
-    private static final Pattern USER_NOTIF_TOPIC_PATTERN = Pattern.compile("^/topic/user/([^/]+)/notifications$");
+    private static final Pattern USER_NOTIF_TOPIC_PATTERN = Pattern.compile("^/topic/user/([^/]+)/(?:notifications|activity)$");
 
     @Autowired
     private JwtTokenProvider tokenProvider;
@@ -84,7 +84,9 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             throw new MessagingException("Subscription destination is required");
         }
 
-        if ("/topic/presence".equals(destination) || "/topic/voice-lounges".equals(destination)) {
+        if ("/topic/presence".equals(destination)
+                || "/topic/voice-lounges".equals(destination)
+                || "/topic/activity".equals(destination)) {
             return;
         }
 

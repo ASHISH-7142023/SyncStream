@@ -58,6 +58,9 @@ public class MessageService {
     @Autowired
     private CommandService commandService;
 
+    @Autowired(required = false)
+    private ActivityService activityService;
+
     public Message saveMessage(String roomId, String senderId, ChatMessageRequest request) {
         User sender = userRepository.findById(senderId).orElse(null);
         String senderName = sender != null ? sender.getUsername() : "Unknown";
@@ -158,6 +161,16 @@ public class MessageService {
 
         // Trigger async link preview generation
         linkPreviewService.generatePreviewsAsync(savedMessage);
+
+        if (activityService != null && roomRepository != null) {
+            roomRepository.findById(roomId).ifPresent(room -> activityService.recordRoomActivity(
+                    savedMessage.getMessageType() != null ? savedMessage.getMessageType().name() : "MESSAGE",
+                    senderId,
+                    senderName,
+                    room,
+                    ActivityService.summarizeMessage(savedMessage, room)
+            ));
+        }
 
         return savedMessage;
     }
@@ -264,6 +277,7 @@ public class MessageService {
             reactions = new java.util.HashMap<>();
         }
         List<String> users = reactions.getOrDefault(emoji, new java.util.ArrayList<>());
+        boolean added = false;
         if (users.contains(username)) {
             users.remove(username);
             if (users.isEmpty()) {
@@ -274,9 +288,20 @@ public class MessageService {
         } else {
             users.add(username);
             reactions.put(emoji, users);
+            added = true;
         }
         message.setReactions(reactions);
         Message savedMessage = messageRepository.save(message);
+
+        if (added && !message.isVanishMode() && activityService != null && roomRepository != null) {
+            roomRepository.findById(message.getRoomId()).ifPresent(room -> activityService.recordRoomActivity(
+                    "REACTION",
+                    null,
+                    username,
+                    room,
+                    "Reacted " + emoji + " to a message"
+            ));
+        }
 
         // Broadcast the updated message
         try {

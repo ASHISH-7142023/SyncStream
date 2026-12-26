@@ -50,6 +50,9 @@ public class ChatController {
     @Autowired
     private VoiceLoungeService voiceLoungeService;
 
+    @Autowired(required = false)
+    private com.syncstream.service.ActivityService activityService;
+
     @MessageMapping("/rooms/{roomId}/message")
     public void handleRoomMessage(
             @DestinationVariable String roomId,
@@ -317,6 +320,16 @@ public class ChatController {
 
         for (VoiceLoungeEventDto event : voiceLoungeService.joinLounge(roomId, user, muted, deafened, pttActive)) {
             redisMessagePublisher.publish("syncstream:voice_lounge", event);
+        }
+
+        if (activityService != null) {
+            roomService.getRoomById(roomId).ifPresent(room -> activityService.recordRoomActivity(
+                    "VOICE_JOIN",
+                    user.getId(),
+                    user.getUsername(),
+                    room,
+                    "Joined voice lounge #" + room.getName()
+            ));
         }
     }
 

@@ -39,6 +39,9 @@ public class RoomController {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired(required = false)
+    private com.syncstream.service.ActivityService activityService;
+
     private RoomDto mapToDto(Room room, String currentUserId) {
         boolean isMember = room.getMembers() != null && room.getMembers().contains(currentUserId);
         RoomDto dto = RoomDto.builder()
@@ -119,6 +122,15 @@ public class RoomController {
             Room room = (!isPrivate && !onlyAdminsPost && slowModeSeconds <= 0)
                     ? roomService.createRoom(name.trim(), description, user.getId(), isVoiceChannel)
                     : roomService.createRoom(name.trim(), description, user.getId(), isVoiceChannel, isPrivate, onlyAdminsPost, slowModeSeconds);
+            if (activityService != null && room != null) {
+                activityService.recordRoomActivity(
+                        "ROOM_CREATED",
+                        user.getId(),
+                        user.getUsername(),
+                        room,
+                        "Created room #" + room.getName()
+                );
+            }
             return ResponseEntity.status(HttpStatus.CREATED).body(room);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
@@ -211,6 +223,15 @@ public class RoomController {
             Room room = (inviteCode == null || inviteCode.isBlank())
                     ? roomService.joinRoom(roomId, user.getId())
                     : roomService.joinRoom(roomId, user.getId(), inviteCode);
+            if (activityService != null && room != null && !room.isDirectMessage()) {
+                activityService.recordRoomActivity(
+                        "ROOM_JOIN",
+                        user.getId(),
+                        user.getUsername(),
+                        room,
+                        "Joined #" + room.getName()
+                );
+            }
             return ResponseEntity.ok(room);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();

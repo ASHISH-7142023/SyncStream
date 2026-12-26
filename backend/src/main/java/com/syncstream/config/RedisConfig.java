@@ -47,7 +47,9 @@ public class RedisConfig {
             MessageListenerAdapter notificationListenerAdapter,
             MessageListenerAdapter readReceiptListenerAdapter,
             MessageListenerAdapter voiceLoungeListenerAdapter,
-            MessageListenerAdapter voiceSignalListenerAdapter) {
+            MessageListenerAdapter voiceSignalListenerAdapter,
+            MessageListenerAdapter activityListenerAdapter,
+            MessageListenerAdapter userActivityListenerAdapter) {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(connectionFactory);
         
@@ -72,6 +74,10 @@ public class RedisConfig {
         // Listen to voice lounges: syncstream:voice_lounge & syncstream:voice_signal:*
         container.addMessageListener(voiceLoungeListenerAdapter, new ChannelTopic("syncstream:voice_lounge"));
         container.addMessageListener(voiceSignalListenerAdapter, new PatternTopic("syncstream:voice_signal:*"));
+
+        // Listen to real-time workspace & scoped private room activity
+        container.addMessageListener(activityListenerAdapter, new ChannelTopic("syncstream:activity"));
+        container.addMessageListener(userActivityListenerAdapter, new PatternTopic("syncstream:user:*:activity"));
         
         return container;
     }
@@ -114,6 +120,16 @@ public class RedisConfig {
     @Bean
     public MessageListenerAdapter voiceSignalListenerAdapter(RedisMessageSubscriber subscriber) {
         return new MessageListenerAdapter(subscriber, "handleVoiceSignalMessage");
+    }
+
+    @Bean
+    public MessageListenerAdapter activityListenerAdapter(RedisMessageSubscriber subscriber) {
+        return new MessageListenerAdapter(subscriber, "handleActivityMessage");
+    }
+
+    @Bean
+    public MessageListenerAdapter userActivityListenerAdapter(RedisMessageSubscriber subscriber) {
+        return new MessageListenerAdapter(subscriber, "handleUserActivityMessage");
     }
 }
 

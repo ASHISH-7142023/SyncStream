@@ -5,6 +5,7 @@ import com.syncstream.dto.UserPresenceDto;
 import com.syncstream.dto.VoiceLoungeEventDto;
 import com.syncstream.dto.WebRtcSignalDto;
 import com.syncstream.dto.ReadReceiptDto;
+import com.syncstream.model.ActivityEvent;
 import com.syncstream.model.Message;
 import com.syncstream.model.Notification;
 import lombok.extern.slf4j.Slf4j;
@@ -124,6 +125,28 @@ public class RedisMessageSubscriber {
             }
         } catch (IOException e) {
             log.error("Failed to deserialize voice lounge WebRTC signal", e);
+        }
+    }
+
+    public void handleActivityMessage(String message) {
+        try {
+            ActivityEvent event = objectMapper.readValue(unwrapJson(message), ActivityEvent.class);
+            if (!event.isPrivateRoom()) {
+                messagingTemplate.convertAndSend("/topic/activity", event);
+            }
+        } catch (IOException e) {
+            log.error("Failed to deserialize workspace activity message", e);
+        }
+    }
+
+    public void handleUserActivityMessage(String message) {
+        try {
+            ActivityEvent event = objectMapper.readValue(unwrapJson(message), ActivityEvent.class);
+            if (event.getTargetUserId() != null) {
+                messagingTemplate.convertAndSend("/topic/user/" + event.getTargetUserId() + "/activity", event);
+            }
+        } catch (IOException e) {
+            log.error("Failed to deserialize user-scoped activity message", e);
         }
     }
 }
