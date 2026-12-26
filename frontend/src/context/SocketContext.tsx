@@ -80,13 +80,6 @@ export interface UserPresence {
   statusEmoji?: string;
   badges?: string[];
   lastSeen: string;
-  
-  // Spotify Rich Presence
-  isListening?: boolean;
-  spotifyTrackId?: string;
-  spotifyTrackName?: string;
-  spotifyArtist?: string;
-  spotifyAlbumArt?: string;
 }
 
 interface SocketContextType {

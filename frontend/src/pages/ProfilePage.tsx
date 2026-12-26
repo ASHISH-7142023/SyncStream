@@ -6,7 +6,7 @@ import { getAvatarForUser, getAvatarsForGender } from '../utils/avatarHelper';
 import api from '../services/api';
 import { fileService } from '../services/fileService';
 import { openRoomWithAutoJoin, type RoomSummary } from '../utils/roomHelper';
-import { useSocket } from '../context/SocketContext';
+import RoomIcon from '../components/ui/RoomIcon';
 import { useNotification } from '../context/NotificationContext';
 
 type Room = RoomSummary;
@@ -18,8 +18,7 @@ const ProfilePage: React.FC = () => {
   const { user, logout, updateProfile, updateSettings, refreshUser } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
-  const { presenceUsers } = useSocket();
-  const { notifications } = useNotification();
+  const { activities, hasMoreActivities, loadingMoreActivities, loadMoreActivities } = useNotification();
   const { rooms, fetchRooms, onOpenCreateModal } = useOutletContext<{ 
     rooms: Room[]; 
     fetchRooms?: () => Promise<void>;
@@ -131,38 +130,6 @@ const ProfilePage: React.FC = () => {
       addToast('Profile details updated successfully!', 'success');
     } catch {
       addToast('Failed to update profile details', 'error');
-    }
-  };
-
-  const [spotifyTrackName, setSpotifyTrackName] = useState('');
-  const [spotifyArtistName, setSpotifyArtistName] = useState('');
-
-  useEffect(() => {
-    const ownPresence = user?.id ? presenceUsers[user.id] : undefined;
-    if (ownPresence?.isListening) {
-      if (ownPresence.spotifyTrackName) setSpotifyTrackName(ownPresence.spotifyTrackName);
-      if (ownPresence.spotifyArtist) setSpotifyArtistName(ownPresence.spotifyArtist);
-    }
-  }, [user?.id, presenceUsers]);
-
-  const toggleSpotifyPresence = async () => {
-    if (!user) return;
-    const isCurrentlyListening = presenceUsers[user.id]?.isListening;
-    const trackName = spotifyTrackName.trim() || 'Focus Flow';
-    const artistName = spotifyArtistName.trim() || 'SyncStream Radio';
-    
-    try {
-      await api.put('/api/auth/spotify', {
-        isListening: !isCurrentlyListening,
-        spotifyTrackId: !isCurrentlyListening ? `custom-${Date.now()}` : null,
-        spotifyTrackName: !isCurrentlyListening ? trackName : null,
-        spotifyArtist: !isCurrentlyListening ? artistName : null,
-        spotifyAlbumArt: null
-      });
-      addToast(`Listening presence turned ${!isCurrentlyListening ? 'on' : 'off'}`, 'success');
-    } catch (err) {
-      console.error('Failed to update listening presence', err);
-      addToast('Failed to update listening presence', 'error');
     }
   };
 
@@ -292,6 +259,8 @@ const ProfilePage: React.FC = () => {
         return {
           id: room.id,
           name: room.name,
+          isPrivate: room.isPrivate,
+          isVoiceChannel: room.isVoiceChannel,
           count: `${msgCount} ${msgCount === 1 ? 'message' : 'messages'}`,
           color: topRoomColors[idx % topRoomColors.length]
         };
@@ -306,17 +275,17 @@ const ProfilePage: React.FC = () => {
     return date.toLocaleDateString();
   };
 
-  const recentActivity = notifications.slice(0, 10).map(n => {
-    let type = 'system';
-    if (n.type === 'MENTION') type = 'chat';
-    else if (n.type === 'ROOM_JOIN') type = 'join';
-    else if (n.type === 'MESSAGE') type = 'chat';
+  const recentActivity = activities.slice(0, 15).map((a) => {
+    let type = 'chat';
+    if (a.type === 'ROOM_JOIN' || a.type === 'VOICE_JOIN') type = 'join';
+    else if (a.type === 'ROOM_CREATED') type = 'create';
 
     return {
-      text: n.title,
-      time: formatTime(n.createdAt),
-      desc: n.message,
-      type: type
+      id: a.id,
+      text: `${a.actorName || 'Member'} in #${a.roomName || 'General'}`,
+      time: formatTime(a.createdAt),
+      desc: a.summary,
+      type,
     };
   });
 
@@ -382,7 +351,13 @@ const ProfilePage: React.FC = () => {
                   onClick={() => openRoomWithAutoJoin(r, user?.id, fetchRooms, navigate)}
                   className="w-full flex items-center gap-3 px-3 py-2 text-gray-200 hover:text-white hover:bg-obsidian-700 rounded-md group transition-colors text-left"
                 >
-                  <span className="text-slate-400 text-lg">#</span>
+                  <RoomIcon
+                    roomName={r.name}
+                    isPrivate={r.isPrivate}
+                    isVoiceChannel={r.isVoiceChannel}
+                    size="sm"
+                    fallbackHashClassName="text-slate-400 text-lg"
+                  />
                   <span className="font-medium text-[15px] truncate">{r.name}</span>
                 </button>
               ))}
@@ -739,45 +714,6 @@ const ProfilePage: React.FC = () => {
                                 )}
                               </div>
                             </div>
-                            
-                            {/* Listening Rich Presence */}
-                            <div className="space-y-2.5">
-                              <h4 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Rich Presence</h4>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <input
-                                  type="text"
-                                  value={spotifyTrackName}
-                                  onChange={(e) => setSpotifyTrackName(e.target.value)}
-                                  placeholder="Track title (e.g. Lo-Fi Focus)"
-                                  className="bg-obsidian-900 border border-white/5 text-xs text-white rounded-lg px-3 py-2 focus:border-purple-500 outline-none"
-                                />
-                                <input
-                                  type="text"
-                                  value={spotifyArtistName}
-                                  onChange={(e) => setSpotifyArtistName(e.target.value)}
-                                  placeholder="Artist name"
-                                  className="bg-obsidian-900 border border-white/5 text-xs text-white rounded-lg px-3 py-2 focus:border-purple-500 outline-none"
-                                />
-                              </div>
-                              <button onClick={toggleSpotifyPresence} className="w-full flex items-center justify-between px-3 py-2 bg-obsidian-800/50 hover:bg-obsidian-700/80 rounded-xl border border-obsidian-700 transition-colors group">
-                                <div className="flex items-center gap-3">
-                                  <div className="w-8 h-8 rounded-full bg-[#1DB954]/10 flex items-center justify-center text-[#1DB954]">
-                                    <i className="fa-brands fa-spotify text-lg"></i>
-                                  </div>
-                                  <div className="flex flex-col text-left">
-                                    <span className="text-sm font-medium text-slate-200 group-hover:text-white transition-colors">Listening Rich Presence</span>
-                                    <span className="text-xs text-slate-400">
-                                      {presenceUsers[user?.id || '']?.isListening 
-                                        ? `Listening to ${presenceUsers[user?.id || '']?.spotifyTrackName}` 
-                                        : 'Not listening'}
-                                    </span>
-                                  </div>
-                                </div>
-                                <div className={`w-10 h-5 rounded-full relative transition-colors ${presenceUsers[user?.id || '']?.isListening ? 'bg-[#1DB954]' : 'bg-obsidian-600'}`}>
-                                  <div className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${presenceUsers[user?.id || '']?.isListening ? 'translate-x-5' : 'translate-x-0'}`}></div>
-                                </div>
-                              </button>
-                            </div>
                           </div>
                         )}
                       </section>
@@ -795,7 +731,15 @@ const ProfilePage: React.FC = () => {
                           {topRooms.map((room, i) => (
                             <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-obsidian-800/50 border border-transparent hover:border-obsidian-600 transition-all hover:scale-[1.02] active:scale-[0.98] group cursor-pointer" onClick={() => setActiveTab('Rooms')}>
                               <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded bg-purple-500/10 text-purple-400 flex items-center justify-center text-sm font-bold">#</div>
+                                <div className="w-8 h-8 rounded bg-purple-500/10 text-purple-400 flex items-center justify-center text-sm font-bold">
+                                  <RoomIcon
+                                    roomName={room.name}
+                                    isPrivate={room.isPrivate}
+                                    isVoiceChannel={room.isVoiceChannel}
+                                    size="sm"
+                                    fallbackHashClassName="text-sm font-bold"
+                                  />
+                                </div>
                                 <span className="text-sm font-medium text-slate-200 group-hover:text-white transition-colors">{room.name}</span>
                               </div>
                               <span className="text-xs text-slate-500">{room.count}</span>
@@ -814,8 +758,8 @@ const ProfilePage: React.FC = () => {
                       <button onClick={() => setActiveTab('Activity')} className="text-xs font-medium text-purple-400 hover:text-purple-300 cursor-pointer">View all</button>
                     </div>
                     <div className="space-y-6">
-                      {recentActivity.map((act, i) => (
-                        <div key={i} className="flex gap-4 hover:translate-x-1 transition-transform cursor-pointer">
+                      {recentActivity.slice(0, 6).map((act) => (
+                        <div key={act.id} className="flex gap-4 hover:translate-x-1 transition-transform cursor-pointer">
                           <div className="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center flex-shrink-0 mt-1 text-purple-400 text-lg">
                             {act.type === 'chat' ? '💬' : act.type === 'join' ? '🚪' : '➕'}
                           </div>
@@ -830,6 +774,9 @@ const ProfilePage: React.FC = () => {
                           </div>
                         </div>
                       ))}
+                      {recentActivity.length === 0 && (
+                        <p className="text-sm text-slate-400 text-center py-6">No recent workspace activity yet.</p>
+                      )}
                     </div>
                   </section>
                 </div>
@@ -842,8 +789,8 @@ const ProfilePage: React.FC = () => {
                       <h3 className="text-base font-semibold text-white">Recent Activity Logs</h3>
                     </div>
                     <div className="space-y-6 max-h-[450px] overflow-y-auto scrollbar-thin pr-2">
-                      {recentActivity.map((act, i) => (
-                        <div key={i} className="flex gap-4 border-b border-white/5 pb-4 last:border-0 last:pb-0">
+                      {recentActivity.map((act) => (
+                        <div key={act.id} className="flex gap-4 border-b border-white/5 pb-4 last:border-0 last:pb-0">
                           <div className="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center flex-shrink-0 mt-1 text-purple-400 text-lg">
                             {act.type === 'chat' ? '💬' : act.type === 'join' ? '🚪' : act.type === 'invite' ? '➕' : act.type === 'create' ? '📁' : act.type === 'security' ? '🔑' : '👤'}
                           </div>
@@ -858,7 +805,21 @@ const ProfilePage: React.FC = () => {
                           </div>
                         </div>
                       ))}
+                      {recentActivity.length === 0 && (
+                        <p className="text-sm text-slate-400 text-center py-8">No recent workspace activity yet.</p>
+                      )}
                     </div>
+                    {hasMoreActivities && (
+                      <div className="mt-4 pt-4 border-t border-white/5">
+                        <button
+                          onClick={loadMoreActivities}
+                          disabled={loadingMoreActivities}
+                          className="w-full py-2 text-xs font-semibold text-purple-300 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {loadingMoreActivities ? 'Loading...' : 'Load more activity'}
+                        </button>
+                      </div>
+                    )}
                   </section>
                 </div>
               )}
@@ -878,7 +839,13 @@ const ProfilePage: React.FC = () => {
                         >
                           <div className="flex items-center gap-3 truncate">
                             <div className="w-10 h-10 bg-purple-600/15 text-[#a78bfa] rounded-lg flex items-center justify-center font-bold text-sm shrink-0">
-                              #
+                              <RoomIcon
+                                roomName={room.name}
+                                isPrivate={room.isPrivate}
+                                isVoiceChannel={room.isVoiceChannel}
+                                size="md"
+                                fallbackHashClassName="text-sm font-bold"
+                              />
                             </div>
                             <div className="truncate">
                               <span className="text-sm font-semibold text-slate-200 group-hover:text-white transition-colors">#{room.name}</span>

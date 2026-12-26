@@ -5,6 +5,7 @@ import { useSocket } from '../context/SocketContext';
 import api from '../services/api';
 import { fileService } from '../services/fileService';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
+import RoomIcon from '../components/ui/RoomIcon';
 import { getAvatarForUser } from '../utils/avatarHelper';
 import { useToast } from '../context/ToastContext';
 import { useNotification } from '../context/NotificationContext';
@@ -19,8 +20,8 @@ type Room = RoomSummary;
  */
 const DashboardPage: React.FC = () => {
   const { user, logout } = useAuth();
-  const { unreadRoomCounts, presenceUsers } = useSocket();
-  const { notifications } = useNotification();
+  const { unreadRoomCounts, presenceUsers, connectionStatus } = useSocket();
+  const { activities, hasMoreActivities, loadingMoreActivities, loadMoreActivities, notifications } = useNotification();
   const navigate = useNavigate();
   const { rooms, fetchRooms, onOpenCreateModal } = useOutletContext<{ 
     rooms: Room[]; 
@@ -36,6 +37,8 @@ const DashboardPage: React.FC = () => {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { addToast } = useToast();
 
+  const latestActivityId = activities[0]?.id;
+
   useEffect(() => {
     api.get('/api/users/me/workspace-summary')
       .then((res) => {
@@ -45,7 +48,7 @@ const DashboardPage: React.FC = () => {
         });
       })
       .catch(() => {});
-  }, []);
+  }, [latestActivityId]);
 
   // Keydown listener for hotkeys
   useEffect(() => {
@@ -115,6 +118,10 @@ const DashboardPage: React.FC = () => {
 
   const formatTime = (isoString: string) => {
     const date = new Date(isoString);
+    const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
     const today = new Date();
     if (date.toDateString() === today.toDateString()) {
       return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -122,18 +129,39 @@ const DashboardPage: React.FC = () => {
     return date.toLocaleDateString();
   };
 
-  const recentActivity = notifications.slice(0, 10).map(n => {
-    const room = rooms.find(r => r.id === n.referenceId);
-    return {
-      user: n.title,
-      room: room ? room.name : 'System',
-      action: n.message,
-      time: formatTime(n.createdAt),
-      unread: !n.read,
-      id: n.id,
-      roomId: n.referenceId
-    };
-  });
+  const getActivityBadge = (type: string) => {
+    switch (type) {
+      case 'ROOM_CREATED':
+        return { bg: 'bg-emerald-600/20 text-emerald-300 border-emerald-500/30', icon: '✨' };
+      case 'ROOM_JOIN':
+        return { bg: 'bg-blue-600/20 text-blue-300 border-blue-500/30', icon: '🚪' };
+      case 'VOICE_JOIN':
+        return { bg: 'bg-teal-600/20 text-teal-300 border-teal-500/30', icon: '🔊' };
+      case 'POLL':
+        return { bg: 'bg-amber-600/20 text-amber-300 border-amber-500/30', icon: '📊' };
+      case 'GAME_TICTACTOE':
+        return { bg: 'bg-pink-600/20 text-pink-300 border-pink-500/30', icon: '🎮' };
+      case 'REACTION':
+        return { bg: 'bg-yellow-600/20 text-yellow-300 border-yellow-500/30', icon: '😊' };
+      case 'IMAGE':
+      case 'FILE':
+      case 'AUDIO':
+        return { bg: 'bg-indigo-600/20 text-indigo-300 border-indigo-500/30', icon: '📎' };
+      default:
+        return { bg: 'bg-accent-purple/20 text-accent-purpleLight border-accent-purple/30', icon: '💬' };
+    }
+  };
+
+  const recentActivity = activities.map((a) => ({
+    id: a.id,
+    type: a.type,
+    user: a.actorName || 'Member',
+    room: a.roomName || 'General',
+    roomId: a.roomId,
+    action: a.summary,
+    time: formatTime(a.createdAt),
+    unread: Date.now() - Date.parse(a.createdAt || '') < 120000,
+  }));
 
   const roomColors = [
     'bg-indigo-900/50 text-indigo-400',
@@ -211,7 +239,13 @@ const DashboardPage: React.FC = () => {
                   className="w-full flex items-center justify-between px-3 py-2 text-gray-200 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
                 >
                   <div className="flex items-center gap-3 truncate">
-                    <span className="text-accent-purpleLight font-bold w-4 text-center text-base">#</span>
+                    <RoomIcon
+                      roomName={r.name}
+                      isPrivate={r.isPrivate}
+                      isVoiceChannel={r.isVoiceChannel}
+                      size="sm"
+                      fallbackHashClassName="text-accent-purpleLight font-bold w-4 text-center text-base"
+                    />
                     <span className={`text-[15px] truncate ${unreadCount > 0 ? 'text-white font-semibold' : ''}`}>{r.name}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -450,7 +484,17 @@ const DashboardPage: React.FC = () => {
               {/* Recent Activity */}
               <div className="lg:col-span-2 bg-bg-card border border-gray-800 rounded-xl flex flex-col h-[500px]">
                 <div className="p-5 border-b border-gray-800 flex items-center justify-between shrink-0">
-                  <h2 className="font-semibold text-lg">Recent Activity</h2>
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="font-semibold text-lg">Recent Activity</h2>
+                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                      connectionStatus === 'CONNECTED'
+                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
+                        : 'bg-gray-500/10 text-gray-400 border-gray-600/30'
+                    }`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${connectionStatus === 'CONNECTED' ? 'bg-emerald-400 animate-pulse' : 'bg-gray-400'}`}></span>
+                      {connectionStatus === 'CONNECTED' ? 'Live' : 'Syncing'}
+                    </span>
+                  </div>
                   <button 
                     onClick={() => navigate('/profile')}
                     className="text-sm text-accent-purpleLight hover:text-accent-purple transition-colors cursor-pointer"
@@ -459,43 +503,56 @@ const DashboardPage: React.FC = () => {
                   </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2 scrollbar-thin">
-                  {recentActivity.map((act, i) => (
-                    <div 
-                      key={i} 
-                      onClick={() => {
-                        const targetRoom = rooms.find(r => r.name.toLowerCase() === act.room.toLowerCase());
-                        if (targetRoom) {
-                          openRoomWithAutoJoin(targetRoom, user?.id, fetchRooms, navigate);
-                        } else {
-                          navigate('/rooms');
-                        }
-                      }}
-                      className="flex gap-4 p-3 hover:bg-bg-hover rounded-lg transition-colors group cursor-pointer hover:translate-x-1 transition-transform"
-                    >
-                      <div className="w-10 h-10 rounded-full bg-accent-purple flex items-center justify-center font-bold text-sm text-white shrink-0 group-hover:scale-105 transition-transform aspect-square">
-                        {act.user.slice(0, 2).toUpperCase()}
-                      </div>
-                      <div className="flex-grow min-w-0">
-                        <div className="flex items-center justify-between mb-1">
-                          <p className="text-sm font-medium truncate">
-                            {act.user} <span className="text-text-muted font-normal mx-1">in</span> <span className="text-accent-purpleLight font-semibold">#{act.room}</span>
-                          </p>
-                          <div className="flex items-center gap-3 shrink-0">
-                            <span className="text-xs text-text-muted group-hover:text-gray-300">{act.time}</span>
-                            {act.unread && <div className="w-2 h-2 bg-accent-blue rounded-full"></div>}
-                          </div>
+                  {recentActivity.map((act) => {
+                    const badge = getActivityBadge(act.type);
+                    return (
+                      <div 
+                        key={act.id} 
+                        onClick={() => {
+                          const targetRoom = act.roomId
+                            ? rooms.find(r => r.id === act.roomId)
+                            : rooms.find(r => r.name.toLowerCase() === act.room.toLowerCase());
+                          if (targetRoom) {
+                            openRoomWithAutoJoin(targetRoom, user?.id, fetchRooms, navigate);
+                          } else {
+                            navigate('/rooms');
+                          }
+                        }}
+                        className="flex gap-4 p-3 hover:bg-bg-hover rounded-lg transition-colors group cursor-pointer hover:translate-x-1 transition-transform"
+                      >
+                        <div className={`w-10 h-10 rounded-full border flex items-center justify-center text-base shrink-0 group-hover:scale-105 transition-transform aspect-square ${badge.bg}`}>
+                          {badge.icon}
                         </div>
-                        <p className="text-sm text-text-muted truncate">{act.action}</p>
+                        <div className="flex-grow min-w-0">
+                          <div className="flex items-center justify-between mb-1">
+                            <p className="text-sm font-medium truncate">
+                              {act.user} <span className="text-text-muted font-normal mx-1">in</span> <span className="text-accent-purpleLight font-semibold">#{act.room}</span>
+                            </p>
+                            <div className="flex items-center gap-3 shrink-0">
+                              <span className="text-xs text-text-muted group-hover:text-gray-300">{act.time}</span>
+                              {act.unread && <div className="w-2 h-2 bg-accent-blue rounded-full"></div>}
+                            </div>
+                          </div>
+                          <p className="text-sm text-text-muted truncate">{act.action}</p>
+                        </div>
                       </div>
+                    );
+                  })}
+                  {recentActivity.length === 0 && (
+                    <div className="h-full flex flex-col items-center justify-center text-center py-12 text-text-muted">
+                      <i className="fa-regular fa-bell text-3xl mb-3 text-gray-600"></i>
+                      <p className="text-sm font-medium text-gray-300">No recent workspace activity yet</p>
+                      <p className="text-xs text-text-muted mt-1">Messages, room joins, polls, and games will appear here in real time.</p>
                     </div>
-                  ))}
+                  )}
                 </div>
                 <div className="p-3 border-t border-gray-800 shrink-0">
                   <button 
-                    onClick={() => addToast("You are fully up-to-date! No more activities found.", 'success')}
-                    className="w-full py-2.5 text-sm font-medium text-accent-purpleLight hover:text-white hover:bg-bg-hover rounded-lg transition-colors cursor-pointer"
+                    onClick={loadMoreActivities}
+                    disabled={!hasMoreActivities || loadingMoreActivities}
+                    className="w-full py-2.5 text-sm font-medium text-accent-purpleLight hover:text-white hover:bg-bg-hover rounded-lg transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default"
                   >
-                    Load more
+                    {loadingMoreActivities ? 'Loading...' : hasMoreActivities ? 'Load more' : 'All caught up'}
                   </button>
                 </div>
               </div>
@@ -519,7 +576,13 @@ const DashboardPage: React.FC = () => {
                           className="flex items-center gap-3 p-3 hover:bg-bg-hover rounded-lg transition-all group cursor-pointer hover:translate-x-1 hover:scale-[1.02] active:scale-[0.98]"
                         >
                           <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${colorClass} group-hover:rotate-6 transition-transform`}>
-                            #
+                            <RoomIcon
+                              roomName={room.name}
+                              isPrivate={room.isPrivate}
+                              isVoiceChannel={room.isVoiceChannel}
+                              size="md"
+                              fallbackHashClassName="text-sm font-bold"
+                            />
                           </div>
                           <div className="flex-grow min-w-0">
                             <p className="font-semibold text-sm truncate group-hover:text-white">{room.name}</p>

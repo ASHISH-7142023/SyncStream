@@ -47,7 +47,7 @@
 | 🎙️ **Voice Lounges & P2P Calls** | Discord-style persistent drop-in **Voice Lounges** (`isVoiceChannel`) with live participant avatars and Push-to-Talk, plus **WebRTC** video calls & screen sharing with configurable STUN/TURN ICE relays (`VITE_TURN_*`). |
 | 🎨 **Collaborative Tools & Games** | Shared real-time **Whiteboard** canvas, **Polls**, **Tic-Tac-Toe** (PvP & SyncBot AI), integrated **Skribbl.io** (`/skribbl`), and slash commands (`/poll`, `/skribbl`, `/tictactoe`, `/shrug`, `/addemoji`, `/gif`, `/help`). |
 | 🔒 **Rooms, RBAC & Moderation** | Public & **Private** (`isPrivate`) rooms with invite-code verification (`/invite/:roomId?invite=...`), custom roles (`PIN_MESSAGES`, `MUTE_USERS`, `READ_ONLY`, `MANAGE_WEBHOOKS`), admin-only mode, Redis slow mode, kick/ban/mute, and cross-room IDOR protection. |
-| 🔑 **Auth, TOTP 2FA & Recovery** | Stateless **JWT** auth, RFC 6238 **TOTP 2FA** setup/enforcement, hashed 6-digit password reset (`/api/auth/forgot-password`, `/api/auth/reset-password`), custom avatars, and MongoDB-persisted Listening Rich Presence. |
+| 🔑 **Auth, TOTP 2FA & Recovery** | Stateless **JWT** auth, RFC 6238 **TOTP 2FA** setup/enforcement, hashed 6-digit password reset (`/api/auth/forgot-password`, `/api/auth/reset-password`), custom avatars, and real-time online presence. |
 | 🛡️ **End-to-End Encryption** | Local **WebCrypto API** key wrapping (AES-GCM) and encrypted file/message exchange for Direct Messages so plaintext never leaves trusted peers. |
 | 📁 **Hardened Media & Web Push** | Authenticated **MongoDB GridFS** file sharing (`25 MB` max upload, ObjectId checks, executable filtering, `nosniff`, forced download for SVG/HTML) plus optional **VAPID Web Push** notifications. |
 
@@ -180,7 +180,7 @@ graph TD
     end
 
     %% Profile & Settings
-    Profile --> EditProfile["Edit Profile, Listening Presence & TOTP 2FA"]
+    Profile --> EditProfile["Edit Profile, Avatar & TOTP 2FA"]
     Profile --> Logout["Logout & Clear Session"]
     Logout --> AuthPage
 

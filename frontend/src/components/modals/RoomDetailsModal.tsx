@@ -4,6 +4,7 @@ import api from '../../services/api';
 import { fileService } from '../../services/fileService';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import RoomIcon from '../ui/RoomIcon';
 
 interface Webhook {
   id: string;
@@ -242,7 +243,15 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
           <>
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-2xl bg-brand-500/20 text-brand-400 flex items-center justify-center text-3xl font-bold shadow-lg border border-brand-500/30">
-                {room.isDirectMessage ? '@' : '#'}
+                {room.isDirectMessage ? '@' : (
+                  <RoomIcon
+                    roomName={room.name}
+                    isPrivate={room.isPrivate}
+                    isVoiceChannel={Boolean(room.isVoiceChannel)}
+                    size="xl"
+                    fallbackHashClassName="text-3xl font-bold"
+                  />
+                )}
               </div>
               <div>
                 <h3 className="text-xl font-bold text-white mb-1">

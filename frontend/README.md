@@ -14,5 +14,5 @@ React and Vite-based frontend for SyncStream.
 ## Features
 - Real-time STOMP WebSocket messaging, threads, polls, Tic-Tac-Toe / SyncBot, Skribbl.io, and shared Whiteboard
 - Discord-style drop-in Voice Lounges (with Push-to-Talk) and WebRTC video calls with configurable STUN/TURN relays
-- Client-side WebCrypto E2EE for DMs, TOTP 2FA login/setup, password recovery, and persisted Listening Rich Presence
+- Client-side WebCrypto E2EE for DMs, TOTP 2FA login/setup, password recovery, and real-time workspace Activity Feed
 - TailwindCSS dark UI with Vite code splitting and Cypress E2E specs

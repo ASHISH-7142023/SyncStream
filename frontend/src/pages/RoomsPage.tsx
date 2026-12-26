@@ -6,6 +6,7 @@ import { getAvatarForUser } from '../utils/avatarHelper';
 import { useToast } from '../context/ToastContext';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useVoiceLounge } from '../context/VoiceLoungeContext';
+import RoomIcon from '../components/ui/RoomIcon';
 import {
   formatRoomCreatedRelative,
   getRoomMemberCount,
@@ -141,11 +142,13 @@ const RoomsPage: React.FC = () => {
                   onClick={() => navigate(`/rooms/${r.id}`)}
                   className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[15px] text-gray-200 hover:text-bright hover:bg-surface-200 transition-colors text-left"
                 >
-                  {r.isVoiceChannel ? (
-                    <i className="fa-solid fa-volume-high text-emerald-400"></i>
-                  ) : (
-                    <span className="text-xl leading-none text-surface-400 font-light">#</span>
-                  )}
+                  <RoomIcon
+                    roomName={r.name}
+                    isPrivate={r.isPrivate}
+                    isVoiceChannel={Boolean(r.isVoiceChannel || r.voiceChannel)}
+                    size="sm"
+                    fallbackHashClassName="text-xl leading-none text-surface-400 font-light"
+                  />
                   <span className="font-medium truncate">{r.name}</span>
                 </button>
               ))}
@@ -326,7 +329,13 @@ const RoomsPage: React.FC = () => {
                         <div className="absolute left-0 top-0 bottom-0 w-1 bg-[#6366f1] rounded-l-2xl"></div>
                       )}
                       <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-inner text-2xl font-light ${colorClass}`}>
-                        {isVoice ? '🔊' : '#'}
+                        <RoomIcon
+                          roomName={room.name}
+                          isPrivate={room.isPrivate}
+                          isVoiceChannel={isVoice}
+                          size="lg"
+                          fallbackHashClassName="text-2xl font-light"
+                        />
                       </div>
                       <div className="flex-grow min-w-0 text-left">
                         <div className="flex items-center gap-2">

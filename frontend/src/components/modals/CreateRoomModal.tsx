@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, ArrowLeft } from 'lucide-react';
 import api from '../../services/api';
+import RoomIcon from '../ui/RoomIcon';
 
 interface CreateRoomModalProps {
   isOpen: boolean;
@@ -173,7 +174,13 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 <div className="flex gap-6 items-start">
                   <div className="relative shrink-0">
                     <div className="w-20 h-20 bg-[#1a1d27] rounded-xl border border-[#2e3346] flex items-center justify-center text-[#6b46c1] text-3xl font-bold">
-                      #
+                      <RoomIcon
+                        isPrivate={roomType === 'Private'}
+                        isGlobal={roomType === 'Public'}
+                        isVoiceChannel={isVoiceChannel}
+                        size="lg"
+                        fallbackHashClassName="text-3xl font-bold"
+                      />
                     </div>
                   </div>
                   <div className="flex-1">
@@ -220,7 +227,10 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                         onChange={() => setRoomType('Private')}
                         className="sr-only" 
                       />
-                      <span className="font-semibold text-white text-sm mb-1">🔒 Private</span>
+                      <span className="font-semibold text-white text-sm mb-1 flex items-center gap-2">
+                        <RoomIcon isPrivate size="sm" />
+                        Private
+                      </span>
                       <span className="text-[10px] text-[#94a3b8] leading-relaxed">Only invited members can join.</span>
                     </label>
                     {/* Public */}
@@ -234,7 +244,10 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                         onChange={() => setRoomType('Public')}
                         className="sr-only" 
                       />
-                      <span className="font-semibold text-white text-sm mb-1">🌐 Public</span>
+                      <span className="font-semibold text-white text-sm mb-1 flex items-center gap-2">
+                        <RoomIcon isGlobal size="sm" />
+                        Public
+                      </span>
                       <span className="text-[10px] text-[#94a3b8] leading-relaxed">Anyone in your workspace can join.</span>
                     </label>
                     {/* Restricted */}
@@ -461,7 +474,13 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
 
                   <div className="bg-[#1a1d27] p-5 rounded-xl border border-[#2e3346] flex flex-col items-center justify-center text-center">
                     <div className="relative w-28 h-28 bg-[#151822] rounded-2xl border-2 border-dashed border-[#6b46c1]/40 flex items-center justify-center text-[#6b46c1] text-5xl font-bold mb-4 shadow-[0_0_20px_rgba(107,70,193,0.15)]">
-                      #
+                      {roomType === 'Private' ? (
+                        <RoomIcon isPrivate size="xl" />
+                      ) : roomType === 'Public' ? (
+                        <RoomIcon isGlobal size="xl" />
+                      ) : (
+                        '#'
+                      )}
                       <span className="absolute -bottom-1 -right-1 w-7 h-7 bg-green-500 rounded-full border-4 border-[#1a1d27] flex items-center justify-center text-white text-[10px]">
                         ✓
                       </span>

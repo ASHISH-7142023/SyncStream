@@ -25,6 +25,7 @@ import { VoiceLoungeDock } from '../components/chat/VoiceLoungeDock';
 import { Virtuoso } from 'react-virtuoso';
 import type { VirtuosoHandle } from 'react-virtuoso';
 import { motion } from 'framer-motion';
+import RoomIcon from '../components/ui/RoomIcon';
 
 const RoomDetailsModal = lazy(() => import('../components/modals/RoomDetailsModal'));
 const CreatePollModal = lazy(() => import('../components/modals/CreatePollModal'));
@@ -1101,14 +1102,9 @@ const RoomChatPage: React.FC = () => {
             </div>
             
             <div className="text-[13px] text-gray-300/80 truncate w-40 mt-0.5">
-              {presenceUsers[m.id]?.isListening ? (
-                <div className="flex items-center gap-1 text-[#1DB954]" title={`Listening to ${presenceUsers[m.id].spotifyTrackName} by ${presenceUsers[m.id].spotifyArtist}`}>
-                  <i className="fa-brands fa-spotify"></i>
-                  <span className="truncate">Listening to {presenceUsers[m.id].spotifyTrackName}</span>
-                </div>
-              ) : (presenceUsers[m.id]?.customStatusText 
+              {presenceUsers[m.id]?.customStatusText 
                 ? presenceUsers[m.id].customStatusText 
-                : (isOffline ? 'Offline' : (statusColorClass.includes('away') ? 'Away' : (statusColorClass.includes('dnd') ? 'Do Not Disturb' : 'Online'))))}
+                : (isOffline ? 'Offline' : (statusColorClass.includes('away') ? 'Away' : (statusColorClass.includes('dnd') ? 'Do Not Disturb' : 'Online')))}
             </div>
           </div>
         </div>
@@ -1217,7 +1213,13 @@ const RoomChatPage: React.FC = () => {
                             </div>
                           )
                         ) : (
-                          <span className="text-lg opacity-60 font-light">#</span>
+                          <RoomIcon
+                            roomName={r.name}
+                            isPrivate={r.isPrivate}
+                            isVoiceChannel={Boolean(r.isVoiceChannel || r.voiceChannel)}
+                            size="sm"
+                            fallbackHashClassName="text-lg opacity-60 font-light"
+                          />
                         )}
                         <span className={`truncate ${unreadCount > 0 && !isActive ? 'text-white font-semibold' : ''}`}>{r.isDirectMessage ? (r.otherUsername || 'DM Chat') : r.name}</span>
                       </div>
@@ -1349,7 +1351,13 @@ const RoomChatPage: React.FC = () => {
                     <span className="text-xl text-text-muted">{room?.otherUserAvatar || '@'}</span>
                   )
                 ) : (
-                  <span className="text-xl text-text-muted">#</span>
+                  <RoomIcon
+                    roomName={room?.name}
+                    isPrivate={room?.isPrivate}
+                    isVoiceChannel={Boolean(room?.isVoiceChannel)}
+                    size="md"
+                    fallbackHashClassName="text-xl text-text-muted"
+                  />
                 )}
                 <h1 className="text-lg font-semibold text-white">
                   {room ? (room.isDirectMessage ? room.otherUsername || room.name.replace('DM-', '').replace(user?.id || '', '').replace('-', '') || 'Direct Message' : room.name) : 'developers'}

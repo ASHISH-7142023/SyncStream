@@ -6,6 +6,7 @@ import { fileService } from '../services/fileService';
 import { getAvatarForUser } from '../utils/avatarHelper';
 import { openRoomWithAutoJoin, type RoomSummary } from '../utils/roomHelper';
 import { useToast } from '../context/ToastContext';
+import RoomIcon from '../components/ui/RoomIcon';
 
 type Room = RoomSummary;
 
@@ -204,7 +205,13 @@ const FriendsPage: React.FC = () => {
                         </div>
                       )
                     ) : (
-                      <span className="text-accent-purpleLight font-bold w-4 text-center text-base">#</span>
+                      <RoomIcon
+                        roomName={r.name}
+                        isPrivate={r.isPrivate}
+                        isVoiceChannel={r.isVoiceChannel}
+                        size="sm"
+                        fallbackHashClassName="text-accent-purpleLight font-bold w-4 text-center text-base"
+                      />
                     )}
                     <span className="text-[15px] truncate">{r.isDirectMessage ? (r.otherUsername || 'DM Chat') : r.name}</span>
                   </div>
