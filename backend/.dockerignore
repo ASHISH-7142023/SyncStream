@@ -3,3 +3,6 @@ target/
 mvnw
 mvnw.cmd
 .git/
+.env
+.env.*
+!.env.example

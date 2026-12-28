@@ -42,6 +42,7 @@ We will use **Render** to run the Spring Boot Docker container. It automatically
    - **Language**: `Docker` *(Render will read your Dockerfile)*
    - **Instance Type**: `Web Service` (Free or Hobby)
 5. Click **Advanced** and add the following **Environment Variables**:
+   - `SPRING_PROFILES_ACTIVE` = `prod` *(Enforces production profile: disables Swagger UI, hides stacktraces, and requires explicit secrets)*
    - `PORT` = `8080`
    - `SPRING_DATA_MONGODB_URI` = *(Your MongoDB Atlas connection string)*
    - `SPRING_DATA_REDIS_HOST` = *(Your Upstash Redis Host)*
@@ -49,6 +50,7 @@ We will use **Render** to run the Spring Boot Docker container. It automatically
    - `SPRING_DATA_REDIS_PASSWORD` = *(Your Upstash Redis Password)*
    - `JWT_SECRET` = *(Generate a secure 64-character hex or string value to satisfy HS256 constraints)*
    - `FRONTEND_URL` = `https://your-vercel-app-url.vercel.app` *(You will update this once the Vercel URL is generated)*
+   - **Optional integrations:** `RESEND_API_KEY` + `MAIL_FROM` (or `EMAIL_WEBHOOK_URL` + `EMAIL_WEBHOOK_TOKEN`) for password reset emails, `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` for Web Push, and `GIPHY_API_KEY` for GIF search.
 6. Click **Create Web Service**. Render will pull the repo, run Maven package inside the builder layer, and boot the JRE image.
 7. Once successfully started, Render will provide a public URL (e.g. `https://syncstream-backend.onrender.com`).
 
@@ -65,6 +67,7 @@ We will use **Render** to run the Spring Boot Docker container. It automatically
 5. Expand **Environment Variables** and add:
    - `VITE_API_BASE_URL` = `https://syncstream-backend.onrender.com` *(Your Render Service URL)*
    - `VITE_WS_URL` = `wss://syncstream-backend.onrender.com/ws` *(Secure WSS endpoint)*
+   - **Optional WebRTC TURN relay (recommended for mobile/corporate NAT networks):** `VITE_TURN_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` (alongside `VITE_STUN_URL`)
 6. Click **Deploy**. Vercel will compile the assets and serve the SPA.
 7. Once deployed, note down the frontend URL (e.g. `https://syncstream.vercel.app`), return to your **Render Dashboard**, and update the `FRONTEND_URL` environment variable to match it.
 
