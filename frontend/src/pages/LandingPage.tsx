@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
+import { AvatarCircles } from '../components/ui/avatar-circles';
 import { useToast } from '../context/ToastContext';
 
 const LandingPage: React.FC = () => {
@@ -136,13 +137,33 @@ const LandingPage: React.FC = () => {
 
               {/* Social Proof metrics */}
               <div className="flex items-center gap-4 pt-4 border-t border-white/5">
-                <div className="flex -space-x-3">
-                  <div className="w-10 h-10 rounded-full border-2 border-[#050614] bg-[#7C3AED] flex items-center justify-center font-bold text-white text-xs">AJ</div>
-                  <div className="w-10 h-10 rounded-full border-2 border-[#050614] bg-[#10B981] flex items-center justify-center font-bold text-white text-xs">SW</div>
-                  <div className="w-10 h-10 rounded-full border-2 border-[#050614] bg-orange-500 flex items-center justify-center font-bold text-white text-xs">DB</div>
-                  <div className="w-10 h-10 rounded-full border-2 border-[#050614] bg-blue-500 flex items-center justify-center font-bold text-white text-xs">ED</div>
-                  <div className="w-10 h-10 rounded-full border-2 border-[#050614] bg-[#252d41] flex items-center justify-center text-xs font-semibold text-white z-10">10K+</div>
-                </div>
+                <AvatarCircles
+                  className="-space-x-3"
+                  numPeople={10000}
+                  countLabel="10K+"
+                  avatarUrls={[
+                    {
+                      imageUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&h=100&q=80',
+                      alt: 'Alex Johnson',
+                      fallbackText: 'AJ',
+                    },
+                    {
+                      imageUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&h=100&q=80',
+                      alt: 'Sarah Wilson',
+                      fallbackText: 'SW',
+                    },
+                    {
+                      imageUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&h=100&q=80',
+                      alt: 'David Brown',
+                      fallbackText: 'DB',
+                    },
+                    {
+                      imageUrl: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=100&h=100&q=80',
+                      alt: 'Emily Davis',
+                      fallbackText: 'ED',
+                    },
+                  ]}
+                />
                 <div className="text-sm text-gray-400">
                   Join 10,000+ teams already<br />collaborating on SyncStream
                 </div>

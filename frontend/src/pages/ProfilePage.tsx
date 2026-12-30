@@ -7,6 +7,7 @@ import api from '../services/api';
 import { fileService } from '../services/fileService';
 import { openRoomWithAutoJoin, type RoomSummary } from '../utils/roomHelper';
 import RoomIcon from '../components/ui/RoomIcon';
+import { AvatarCircles } from '../components/ui/avatar-circles';
 import { useNotification } from '../context/NotificationContext';
 
 type Room = RoomSummary;
@@ -1213,16 +1214,34 @@ const ProfilePage: React.FC = () => {
 
               <section className="glass-panel rounded-2xl p-6">
                 <h3 className="text-base font-semibold text-white mb-5">Connections</h3>
-                <div className="flex items-center -space-x-1.5 animate-pulse">
-                  {['SW', 'DB', 'ED', 'MC'].map((initial, i) => (
-                    <div key={i} className="w-8 h-8 rounded-full border-2 border-obsidian-800 bg-[#262631] flex items-center justify-center font-bold text-[9px] text-white">
-                      {initial}
-                    </div>
-                  ))}
-                  <div className="w-8 h-8 rounded-full border-2 border-obsidian-800 bg-obsidian-700 flex items-center justify-center text-[8px] text-slate-300 font-semibold font-sans">
-                    +12
-                  </div>
-                </div>
+                <AvatarCircles
+                  className="-space-x-1.5"
+                  avatarClassName="h-8 w-8 border-obsidian-800 text-[9px]"
+                  countClassName="h-8 w-8 border-obsidian-800 bg-obsidian-700 text-[10px] text-slate-300"
+                  numPeople={12}
+                  avatarUrls={[
+                    {
+                      imageUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&h=100&q=80',
+                      alt: 'Sarah Wilson',
+                      fallbackText: 'SW',
+                    },
+                    {
+                      imageUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&h=100&q=80',
+                      alt: 'David Brown',
+                      fallbackText: 'DB',
+                    },
+                    {
+                      imageUrl: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=100&h=100&q=80',
+                      alt: 'Emily Davis',
+                      fallbackText: 'ED',
+                    },
+                    {
+                      imageUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=100&h=100&q=80',
+                      alt: 'Michael Chen',
+                      fallbackText: 'MC',
+                    },
+                  ]}
+                />
                 <p className="text-xs text-slate-400 mt-4 leading-none">You have 18 connections</p>
               </section>
 
