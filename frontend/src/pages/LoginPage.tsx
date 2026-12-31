@@ -4,6 +4,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
 import AppPreviewMockup from '../components/ui/AppPreviewMockup';
+import CursorGrid from '../components/ui/CursorGrid';
 import OAuthConnectModal from '../components/modals/OAuthConnectModal';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
@@ -117,14 +118,27 @@ const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full flex text-[#e2e8f0] overflow-x-hidden bg-[#060e20] font-sans">
-      
+    <div className="min-h-screen w-full flex text-[#e2e8f0] overflow-x-clip bg-[#050614] font-sans relative">
+      {/* Full-page interactive CursorGrid background */}
+      <div className="absolute inset-0 pointer-events-none z-0">
+        <CursorGrid
+          cellSize={60}
+          color="#6b00d3"
+          gridColor="#a78bfa"
+          highlight="area"
+          gridStyle="lines"
+          radius={140}
+          holdTime={400}
+          fadeDuration={800}
+          fillOpacity={0.06}
+          gridOpacity={0.08}
+          spotlight={0.6}
+          clickPulse
+        />
+      </div>
+
       {/* LEFT COLUMN: Brand presentation */}
-      <div className="hidden lg:flex lg:w-1/2 bg-[#0b1326] relative flex-col justify-between py-6 px-8 xl:py-8 xl:px-10 overflow-x-hidden border-r border-white/5">
-        {/* Grid and Glows */}
-        <div className="absolute inset-0 bg-grid-pattern opacity-20 pointer-events-none"></div>
-        <div className="absolute top-1/4 -right-1/4 w-96 h-96 bg-[#6d28d9]/20 rounded-full blur-[120px] pointer-events-none"></div>
-        <div className="absolute bottom-0 -left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-[100px] pointer-events-none"></div>
+      <div className="hidden lg:flex lg:w-[54%] xl:w-[56%] relative z-10 flex-col justify-between py-6 px-8 xl:py-8 xl:px-12">
         
         {/* Header / Logo */}
         <div className="relative z-10 text-left">
@@ -225,11 +239,8 @@ const LoginPage: React.FC = () => {
         </div>
       </div>
 
-      {/* RIGHT COLUMN: Login Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-10 bg-[#060e20] relative">
-        {/* Grid and Glows */}
-        <div className="absolute inset-0 bg-grid-pattern opacity-10 pointer-events-none lg:hidden"></div>
-        <div className="absolute top-0 right-0 w-64 h-64 bg-[#6d28d9]/10 rounded-full blur-[100px] pointer-events-none lg:hidden"></div>
+      {/* RIGHT COLUMN: Login Form (aligned to extreme right on desktop) */}
+      <div className="w-full lg:w-[46%] xl:w-[44%] flex items-center justify-center lg:justify-end p-6 sm:p-10 lg:pl-4 lg:pr-6 xl:pr-8 relative z-10">
         
         <div className="w-full max-w-[460px] glass-panel p-8 sm:p-9 rounded-2xl relative z-10 shadow-2xl text-left animate-fade-in-up">
           {/* Mobile Logo */}
