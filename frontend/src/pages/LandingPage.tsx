@@ -281,26 +281,26 @@ const LandingPage: React.FC = () => {
               <div className="absolute -inset-3 pointer-events-none overflow-visible z-0">
                 <svg className="w-full h-full overflow-visible opacity-65 animate-[spin_120s_linear_infinite]" viewBox="0 0 100 100" preserveAspectRatio="none">
                   {/* Outer Orbit connecting the badges */}
-                  <ellipse 
-                    cx="50" 
-                    cy="50" 
-                    rx="56" 
-                    ry="54.5" 
-                    fill="none" 
-                    stroke="#8b5cf6" 
-                    strokeWidth="0.35" 
+                  <ellipse
+                    cx="50"
+                    cy="50"
+                    rx="56"
+                    ry="54.5"
+                    fill="none"
+                    stroke="#8b5cf6"
+                    strokeWidth="0.35"
                     strokeDasharray="1.6 1.4"
                     className="opacity-85"
                   />
                   {/* Inner Orbit for depth */}
-                  <ellipse 
-                    cx="50" 
-                    cy="50" 
-                    rx="52.5" 
-                    ry="51" 
-                    fill="none" 
-                    stroke="#10b981" 
-                    strokeWidth="0.28" 
+                  <ellipse
+                    cx="50"
+                    cy="50"
+                    rx="52.5"
+                    ry="51"
+                    fill="none"
+                    stroke="#10b981"
+                    strokeWidth="0.28"
                     strokeDasharray="2.5 1.8"
                     className="opacity-65"
                   />
