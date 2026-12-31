@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mic, Palette, ShieldCheck, Flame } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
 import AppPreviewMockup from '../components/ui/AppPreviewMockup';
@@ -137,142 +137,82 @@ const LoginPage: React.FC = () => {
         />
       </div>
 
-      {/* LEFT COLUMN: Brand presentation & Highlights */}
-      <div className="hidden lg:flex lg:w-[58%] xl:w-[63%] 2xl:w-[65%] relative z-10 flex-col justify-between py-6 px-8 xl:py-8 xl:px-10">
-
-        {/* Header / Logo + Quick Nav */}
+      {/* LEFT COLUMN: Brand presentation */}
+      <div className="hidden lg:flex lg:w-[54%] xl:w-[56%] relative z-10 flex-col justify-between py-6 px-8 xl:py-8 xl:px-12">
+        
+        {/* Header / Logo */}
         <div className="relative z-10 text-left">
-          <div className="flex items-center justify-between gap-4 mb-4">
-            <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
-              <SyncStreamLogo className="w-10 h-10" />
-              <img src="/name.png" alt="SyncStream" className="h-9 w-44 object-contain shrink-0" />
-            </div>
-            <div className="flex items-center gap-5 text-sm font-medium text-gray-300">
-              <Link to="/" className="hover:text-white transition-colors">Home</Link>
-              <Link to="/docs" className="hover:text-white transition-colors">Docs</Link>
-              <Link to="/about" className="hover:text-white transition-colors">About Us</Link>
-            </div>
+          <div className="flex items-center gap-3 mb-4 cursor-pointer" onClick={() => navigate('/')}>
+            <SyncStreamLogo className="w-10 h-10" />
+            <img src="/name.png" alt="SyncStream" className="h-9 w-44 object-contain shrink-0" />
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 mb-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1b2336]/80 border border-white/10 text-xs text-[#94a3b8]">
-              <span className="w-2 h-2 rounded-full bg-green-500"></span>
-              <span>Real-time • Secure • Scalable</span>
-            </div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#7C3AED]/15 border border-[#7C3AED]/30 text-xs text-[#c4b5fd]">
-              <Lock className="w-3 h-3" /> AES-256-GCM E2EE
-            </span>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1b2336]/80 border border-white/10 text-sm text-[#94a3b8] mb-3">
+            <span className="w-2 h-2 rounded-full bg-green-500"></span>
+            <span>Real-time • Secure • Scalable</span>
           </div>
-
-          <h1 className="text-4xl xl:text-[42px] font-bold leading-tight mb-2.5 text-white">
-            Welcome back! Let&apos;s pick up the{' '}
+          <h1 className="text-4xl xl:text-[44px] font-bold leading-tight mb-3 text-white">
+            Welcome back!<br />
+            Let's pick up the<br />
             <span className="text-gradient">conversation.</span>
           </h1>
-          <p className="text-sm xl:text-base text-[#94a3b8] max-w-2xl">
-            SyncStream brings teams together with instant messaging, drop-in Voice Lounges, P2P video calls, shared whiteboards, and end-to-end encrypted direct rooms.
+          <p className="text-base text-[#94a3b8] max-w-lg">
+            SyncStream brings teams together with instant messaging, voice lounges, and real-time collaboration tools.
           </p>
         </div>
 
-        {/* Middle Showcase Row: Tilted App Preview + Workspace Highlights */}
-        <div className="relative z-10 my-4 flex-grow flex items-center gap-6 xl:gap-8">
-          {/* Compact Preview Wrapper so Orbit Wheel stays cleanly inside the page */}
-          <div className="relative w-full max-w-[540px] xl:max-w-[560px] shrink-0 py-5 px-4">
-            {/* Compact Orbit Rings tightly hugging the preview card */}
-            <div className="absolute inset-0 pointer-events-none overflow-visible z-0 flex items-center justify-center">
-              <svg className="w-full h-full overflow-visible opacity-60 animate-[spin_120s_linear_infinite]" viewBox="0 0 100 100" preserveAspectRatio="none">
-                <ellipse
-                  cx="50"
-                  cy="50"
-                  rx="49"
-                  ry="48"
-                  fill="none"
-                  stroke="#8b5cf6"
-                  strokeWidth="0.35"
-                  strokeDasharray="1.6 1.4"
-                  className="opacity-80"
-                />
-                <ellipse
-                  cx="50"
-                  cy="50"
-                  rx="45"
-                  ry="44"
-                  fill="none"
-                  stroke="#10b981"
-                  strokeWidth="0.25"
-                  strokeDasharray="2.5 1.8"
-                  className="opacity-55"
-                />
-              </svg>
-            </div>
-
-            {/* Floating Border Badges */}
-            <div className="hidden sm:flex absolute left-0 top-1/2 -translate-y-1/2 w-10 h-10 bg-[#8b5cf6]/25 border border-[#8b5cf6]/40 rounded-full items-center justify-center backdrop-blur-md shadow-[0_0_15px_rgba(139,92,246,0.3)] animate-bounce z-20 select-none">
-              💬
-            </div>
-            <div className="hidden sm:flex absolute right-0 top-1/3 w-10 h-10 bg-[#10b981]/25 border border-[#10b981]/40 rounded-full items-center justify-center backdrop-blur-md shadow-[0_0_15px_rgba(16,185,129,0.3)] animate-pulse z-20 select-none">
-              ⚡
-            </div>
-            <div className="hidden sm:flex absolute bottom-1 left-1/3 w-10 h-10 bg-[#3b82f6]/25 border border-[#3b82f6]/40 rounded-full items-center justify-center backdrop-blur-md shadow-[0_0_15px_rgba(59,130,246,0.3)] z-20 select-none">
-              🛡️
-            </div>
-
-            <div className="w-full transform -rotate-2 hover:rotate-0 transition-transform duration-500 relative z-10">
-              <AppPreviewMockup
-                variant="auth"
-                onActionNotice={(msg) => addToast(msg, 'info')}
-              />
-            </div>
+        {/* Mockup / App Preview */}
+        <div className="relative z-10 mt-4 flex-grow flex items-center justify-center">
+          <div className="w-full max-w-xl xl:max-w-[620px] transform -rotate-2 hover:rotate-0 transition-transform duration-500 relative z-10">
+            <AppPreviewMockup
+              variant="auth"
+              onActionNotice={(msg) => addToast(msg, 'info')}
+            />
           </div>
 
-          {/* Related SyncStream Highlights filling the center space */}
-          <div className="hidden xl:flex flex-col gap-3 flex-1 min-w-[230px] max-w-[320px] text-left">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#a78bfa] px-1">
-              Inside SyncStream
-            </div>
-            {[
-              {
-                icon: <Mic className="w-4 h-4 text-emerald-400" />,
-                bg: 'bg-emerald-500/15 border-emerald-500/25',
-                title: 'Drop-In Voice Lounges',
-                desc: 'Hop into always-on audio channels and Push-to-Talk with one click.',
-              },
-              {
-                icon: <Lock className="w-4 h-4 text-[#a78bfa]" />,
-                bg: 'bg-[#7C3AED]/15 border-[#7C3AED]/25',
-                title: 'Zero-Knowledge E2EE',
-                desc: 'Direct Messages & media sealed locally with AES-256-GCM.',
-              },
-              {
-                icon: <Palette className="w-4 h-4 text-sky-400" />,
-                bg: 'bg-sky-500/15 border-sky-500/25',
-                title: 'Whiteboard & Skribbl.io',
-                desc: 'Collaborate on live canvases, instant Polls & multiplayer games.',
-              },
-              {
-                icon: <ShieldCheck className="w-4 h-4 text-amber-400" />,
-                bg: 'bg-amber-500/15 border-amber-500/25',
-                title: 'TOTP 2FA & RBAC',
-                desc: 'Authenticator 2FA, private invite rooms & custom moderation.',
-              },
-            ].map((item) => (
-              <div
-                key={item.title}
-                className="p-3.5 rounded-xl bg-[#0f111a]/80 border border-white/10 backdrop-blur-md flex items-start gap-3 hover:border-[#7C3AED]/40 transition-colors"
-              >
-                <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${item.bg}`}>
-                  {item.icon}
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-xs font-semibold text-white">{item.title}</h3>
-                  <p className="text-[11px] text-[#94a3b8] leading-snug mt-0.5">{item.desc}</p>
-                </div>
-              </div>
-            ))}
+          {/* Glowing Orbit Rings (Connecting floating badges) */}
+          <div className="absolute inset-0 pointer-events-none overflow-visible -z-10">
+            <svg className="w-full h-full overflow-visible opacity-50 animate-[spin_120s_linear_infinite]" viewBox="0 0 100 100" preserveAspectRatio="none">
+              {/* Outer Orbit connecting the badges */}
+              <ellipse 
+                cx="50" 
+                cy="50" 
+                rx="57" 
+                ry="54" 
+                fill="none" 
+                stroke="#8b5cf6" 
+                strokeWidth="0.3" 
+                strokeDasharray="1.5 1.5"
+                className="opacity-75"
+              />
+              {/* Inner Orbit for depth */}
+              <ellipse 
+                cx="50" 
+                cy="50" 
+                rx="48" 
+                ry="45" 
+                fill="none" 
+                stroke="#10b981" 
+                strokeWidth="0.2" 
+                strokeDasharray="3 2"
+                className="opacity-50"
+              />
+            </svg>
+          </div>
+
+          {/* Floating Border Badges */}
+          <div className="hidden sm:flex absolute -left-8 top-1/2 -translate-y-1/2 w-11 h-11 bg-[#8b5cf6]/20 border border-[#8b5cf6]/30 rounded-full items-center justify-center backdrop-blur-md shadow-[0_0_15px_rgba(139,92,246,0.3)] animate-bounce select-none">
+            💬
+          </div>
+          <div className="hidden sm:flex absolute -right-5 top-1/3 w-11 h-11 bg-[#10b981]/20 border border-[#10b981]/30 rounded-full items-center justify-center backdrop-blur-md shadow-[0_0_15px_rgba(16,185,129,0.3)] animate-pulse select-none">
+            ⚡
+          </div>
+          <div className="hidden sm:flex absolute -bottom-5 left-1/3 w-11 h-11 bg-[#3b82f6]/20 border border-[#3b82f6]/30 rounded-full items-center justify-center backdrop-blur-md shadow-[0_0_15px_rgba(59,130,246,0.3)] select-none">
+            🛡️
           </div>
         </div>
 
         {/* Features List */}
-        <div className="relative z-10 grid grid-cols-3 gap-4 mt-2 text-left">
+        <div className="relative z-10 grid grid-cols-2 gap-4 mt-4 text-left">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-lg bg-[#252d41] flex items-center justify-center shrink-0 border border-white/5">
               <svg className="w-4.5 h-4.5 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
@@ -288,28 +228,20 @@ const LoginPage: React.FC = () => {
             </div>
             <div>
               <h3 className="text-white text-sm font-semibold mb-0.5">Online Presence</h3>
-              <p className="text-xs text-[#94a3b8]">See who&apos;s online and active in your rooms.</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#252d41] flex items-center justify-center shrink-0 border border-white/5">
-              <Flame className="w-4.5 h-4.5 text-orange-400" />
-            </div>
-            <div>
-              <h3 className="text-white text-sm font-semibold mb-0.5">Vanish Mode &amp; Media</h3>
-              <p className="text-xs text-[#94a3b8]">10s self-destruct chats &amp; 25 MB files.</p>
+              <p className="text-xs text-[#94a3b8]">See who's online and active in your rooms.</p>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="relative z-10 mt-4 text-xs text-[#94a3b8] text-left">
+        <div className="relative z-10 mt-5 text-xs text-[#94a3b8] text-left">
           © 2026 SyncStream. All rights reserved.
         </div>
       </div>
 
       {/* RIGHT COLUMN: Login Form (aligned to extreme right on desktop) */}
-      <div className="w-full lg:w-[42%] xl:w-[37%] 2xl:w-[35%] flex items-center justify-center lg:justify-end p-6 sm:p-10 lg:pl-2 lg:pr-6 xl:pr-8 relative z-10">
+      <div className="w-full lg:w-[46%] xl:w-[44%] flex items-center justify-center lg:justify-end p-6 sm:p-10 lg:pl-4 lg:pr-6 xl:pr-8 relative z-10">
+        
         <div className="w-full max-w-[460px] glass-panel p-8 sm:p-9 rounded-2xl relative z-10 shadow-2xl text-left animate-fade-in-up">
           {/* Mobile Logo */}
           <div className="flex lg:hidden items-center justify-center gap-3 mb-8 cursor-pointer animate-fade-in-up animation-delay-100" onClick={() => navigate('/')}>
@@ -324,7 +256,7 @@ const LoginPage: React.FC = () => {
 
           {/* Social Logins */}
           <div className="space-y-3 mb-6">
-            <button
+            <button 
               onClick={() => setOauthModal({ isOpen: true, provider: 'Google' })}
               type="button"
               className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-[#1b2336] hover:bg-[#252d41] border border-white/5 transition-colors text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/50 cursor-pointer"
@@ -337,7 +269,7 @@ const LoginPage: React.FC = () => {
               </svg>
               Continue with Google
             </button>
-            <button
+            <button 
               onClick={() => setOauthModal({ isOpen: true, provider: 'GitHub' })}
               type="button"
               className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-[#1b2336] hover:bg-[#252d41] border border-white/5 transition-colors text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/50 cursor-pointer"
@@ -372,11 +304,11 @@ const LoginPage: React.FC = () => {
                     <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
                   </svg>
                 </div>
-                <input
+                <input 
                   type="text"
-                  id="email"
-                  name="email"
-                  placeholder="username or john.doe@example.com"
+                  id="email" 
+                  name="email" 
+                  placeholder="username or john.doe@example.com" 
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -393,18 +325,18 @@ const LoginPage: React.FC = () => {
                     <path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
                   </svg>
                 </div>
-                <input
+                <input 
                   type={showPassword ? 'text' : 'password'}
-                  id="password"
-                  name="password"
-                  placeholder="••••••••••••"
+                  id="password" 
+                  name="password" 
+                  placeholder="••••••••••••" 
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="block w-full pl-11 pr-12 py-3 bg-[#1b2336] border border-white/10 rounded-xl text-white placeholder-[#94a3b8] focus:ring-2 focus:ring-[#6d28d9] focus:border-transparent transition-all outline-none text-sm"
                 />
                 <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
-                  <button
+                  <button 
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="text-[#94a3b8] hover:text-white focus:outline-none"
@@ -439,10 +371,10 @@ const LoginPage: React.FC = () => {
 
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center">
-                <input
+                <input 
                   type="checkbox"
-                  id="remember-me"
-                  name="remember-me"
+                  id="remember-me" 
+                  name="remember-me" 
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="h-4 w-4 rounded bg-[#1b2336] border-white/20 text-[#6d28d9] focus:ring-[#6d28d9]/50 focus:ring-offset-[#060e20] transition-colors"
@@ -465,7 +397,7 @@ const LoginPage: React.FC = () => {
               </div>
             </div>
 
-            <button
+            <button 
               type="submit"
               disabled={submitting || !isBackendOnline}
               className="w-full flex justify-center items-center gap-2 py-3.5 px-4 border border-transparent rounded-xl shadow-sm text-base font-semibold text-white btn-gradient focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#6d28d9] focus:ring-offset-[#060e20] transition-all hover:scale-[1.02] active:scale-[0.98] mt-6 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
@@ -492,10 +424,10 @@ const LoginPage: React.FC = () => {
         </div>
       </div>
 
-      <OAuthConnectModal
-        isOpen={oauthModal.isOpen}
-        onClose={() => setOauthModal(prev => ({ ...prev, isOpen: false }))}
-        provider={oauthModal.provider}
+      <OAuthConnectModal 
+        isOpen={oauthModal.isOpen} 
+        onClose={() => setOauthModal(prev => ({ ...prev, isOpen: false }))} 
+        provider={oauthModal.provider} 
       />
 
       {forgotModalOpen && (
