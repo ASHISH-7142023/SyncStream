@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
 import AppPreviewMockup from '../components/ui/AppPreviewMockup';
@@ -9,6 +9,15 @@ const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const [showDemoVideo, setShowDemoVideo] = useState(false);
   const { addToast } = useToast();
+
+  useEffect(() => {
+    if (!showDemoVideo) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowDemoVideo(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showDemoVideo]);
 
   const features = [
     {
@@ -242,24 +251,40 @@ const LandingPage: React.FC = () => {
       </main>
 
       {showDemoVideo && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowDemoVideo(false);
+          }}
+        >
           <div className="relative w-full max-w-5xl rounded-2xl overflow-hidden shadow-[0_0_50px_rgba(124,58,237,0.3)] bg-[#050614] border border-white/10 flex flex-col">
-            <button 
+            <button
+              type="button"
               onClick={() => setShowDemoVideo(false)}
-              className="absolute top-4 right-4 z-10 w-8 h-8 flex items-center justify-center rounded-full bg-black/50 text-white hover:bg-white/10 transition-colors"
+              aria-label="Close demo video"
+              className="absolute top-4 right-4 z-10 w-8 h-8 flex items-center justify-center rounded-full bg-black/60 text-white hover:bg-white/15 transition-colors cursor-pointer"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
             </button>
             <div className="w-full flex-grow flex items-center justify-center bg-black">
-              <img 
-                src="/syncstream-demo.webp" 
-                alt="SyncStream Demo Walkthrough" 
-                className="w-full h-auto max-h-[80vh] object-contain"
-              />
+              <video
+                src="/syncstream-demo.mp4"
+                poster="/syncstream-demo.webp"
+                controls
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="metadata"
+                aria-label="SyncStream Demo Walkthrough"
+                className="w-full h-auto max-h-[80vh] object-contain bg-black"
+              >
+                Your browser does not support embedded demo video playback.
+              </video>
             </div>
             <div className="p-4 border-t border-white/10 flex justify-between items-center text-sm bg-[#050614]">
-              <div className="text-white font-medium">SyncStream Demo Walkthrough</div>
-              <div className="text-gray-400">Complete end-to-end user journey</div>
+              <div className="text-white font-medium">SyncStream Live Demo Walkthrough</div>
+              <div className="text-gray-400">End-to-end workspace, voice lounges, real-time chat &amp; games</div>
             </div>
           </div>
         </div>
