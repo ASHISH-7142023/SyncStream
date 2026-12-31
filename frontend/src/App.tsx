@@ -22,6 +22,7 @@ const RoomChatPage = lazy(() => import('./pages/RoomChatPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const FriendsPage = lazy(() => import('./pages/FriendsPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
+const DocsPage = lazy(() => import('./pages/DocsPage'));
 const InvitePage = lazy(() => import('./pages/InvitePage'));
 
 const RouteLoader = () => (
@@ -63,6 +64,7 @@ function AppContent() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/docs" element={<DocsPage />} />
         </Route>
         
         {/* Authenticated routes inside AppLayout sharing SocketProvider */}
