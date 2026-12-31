@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
 import AppPreviewMockup from '../components/ui/AppPreviewMockup';
+import CursorGrid from '../components/ui/CursorGrid';
 import { AvatarCircles } from '../components/ui/avatar-circles';
 import { useToast } from '../context/ToastContext';
 
@@ -68,18 +69,29 @@ const LandingPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#050614] text-[#F3F4F6] flex flex-col font-sans antialiased relative">
+    <div className="min-h-screen bg-[#050614] text-[#F3F4F6] flex flex-col font-sans antialiased relative overflow-x-clip">
       
-      {/* Background grid lines and colored blur circles */}
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div className="absolute inset-0 bg-grid-pattern opacity-50"></div>
-        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full bg-[#7C3AED]/20 blur-[120px]"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-blue-600/10 blur-[120px]"></div>
+      {/* Interactive React Bits CursorGrid background */}
+      <div className="absolute inset-0 pointer-events-none z-0">
+        <CursorGrid
+          cellSize={60}
+          color="#6b00d3"
+          gridColor="#a78bfa"
+          highlight="area"
+          gridStyle="lines"
+          radius={140}
+          holdTime={400}
+          fadeDuration={800}
+          fillOpacity={0.06}
+          gridOpacity={0.08}
+          spotlight={0.6}
+          clickPulse
+        />
       </div>
 
       {/* Header bar */}
       <header className="relative z-50 w-full border-b border-white/5 bg-[#050614]/80 backdrop-blur-md sticky top-0">
-        <div className="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-12">
+        <div className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-20">
             {/* Logo */}
             <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
@@ -107,11 +119,11 @@ const LandingPage: React.FC = () => {
 
       {/* Main hero space */}
       <main className="flex-grow relative z-10">
-        <div className="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-12 pt-12 lg:pt-16 pb-20 text-left">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+        <div className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 lg:pt-14 pb-20 text-left">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
             
             {/* Hero Left content block */}
-            <div className="flex flex-col gap-8 max-w-2xl lg:col-span-5">
+            <div className="flex flex-col gap-8 max-w-2xl lg:col-span-5 lg:-translate-x-1 xl:-translate-x-3">
               {/* Badge */}
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#7C3AED]/30 bg-[#7C3AED]/10 w-fit">
                 <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
@@ -181,7 +193,7 @@ const LandingPage: React.FC = () => {
             </div>            
             
             {/* Hero Right: Product chat preview mockup */}
-            <div className="relative w-full max-w-[950px] xl:max-w-[1150px] 2xl:max-w-[1300px] lg:col-span-7 lg:ml-auto lg:-translate-x-4 xl:-translate-x-8">
+            <div className="relative w-full max-w-[1120px] xl:max-w-none lg:col-span-7 lg:ml-auto lg:translate-x-2 xl:translate-x-5">
               
               {/* Glowing Orbit Rings (Connecting floating badges) */}
               <div className="absolute inset-0 pointer-events-none overflow-visible -z-10">
@@ -235,7 +247,7 @@ const LandingPage: React.FC = () => {
         </div>
 
         {/* Feature Grid */}
-        <div id="features" className="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-12 mt-20">
+        <div id="features" className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 mt-20">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {features.map((f, i) => (
               <div key={i} className="glass-panel p-7 rounded-2xl flex flex-col items-center text-center hover:bg-white/5 transition-all duration-300 hover:translate-y-[-4px] group border border-white/5 bg-[#0f111a]/60">
