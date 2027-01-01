@@ -142,33 +142,33 @@ const LoginPage: React.FC = () => {
 
         {/* Header / Logo + Quick Nav */}
         <div className="relative z-10 text-left">
-          <div className="flex items-center justify-between gap-4 mb-4">
-            <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
-              <SyncStreamLogo className="w-10 h-10" />
-              <img src="/name.png" alt="SyncStream" className="h-9 w-44 object-contain shrink-0" />
+          <div className="flex items-center justify-between gap-4 mb-5">
+            <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => navigate('/')}>
+              <SyncStreamLogo className="w-9 h-9" />
+              <img src="/name.png" alt="SyncStream" className="h-9 w-40 object-contain shrink-0" />
             </div>
-            <div className="flex items-center gap-5 text-sm font-medium text-gray-300">
+            <div className="flex items-center gap-6 text-base font-medium text-gray-200">
               <Link to="/" className="hover:text-white transition-colors">Home</Link>
               <Link to="/docs" className="hover:text-white transition-colors">Docs</Link>
               <Link to="/about" className="hover:text-white transition-colors">About Us</Link>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 mb-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1b2336]/80 border border-white/10 text-xs text-[#94a3b8]">
-              <span className="w-2 h-2 rounded-full bg-green-500"></span>
+          <div className="flex flex-wrap items-center gap-2.5 mb-3.5">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1b2336]/80 border border-white/10 text-sm text-[#cbd5e1]">
+              <span className="w-2.5 h-2.5 rounded-full bg-green-500"></span>
               <span>Real-time • Secure • Scalable</span>
             </div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#7C3AED]/15 border border-[#7C3AED]/30 text-xs text-[#c4b5fd]">
-              <Lock className="w-3 h-3" /> AES-256-GCM E2EE
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#7C3AED]/15 border border-[#7C3AED]/30 text-sm text-[#c4b5fd]">
+              <Lock className="w-3.5 h-3.5" /> AES-256-GCM E2EE
             </span>
           </div>
 
-          <h1 className="text-4xl xl:text-[42px] font-bold leading-tight mb-2.5 text-white">
+          <h1 className="text-4xl xl:text-[46px] font-bold leading-tight mb-3 text-white">
             Welcome back! Let&apos;s pick up the{' '}
             <span className="text-gradient">conversation.</span>
           </h1>
-          <p className="text-sm xl:text-base text-[#94a3b8] max-w-2xl">
+          <p className="text-base xl:text-lg text-[#cbd5e1] max-w-2xl leading-relaxed">
             SyncStream brings teams together with instant messaging, drop-in Voice Lounges, P2P video calls, shared whiteboards, and end-to-end encrypted direct rooms.
           </p>
         </div>
@@ -225,31 +225,31 @@ const LoginPage: React.FC = () => {
           </div>
 
           {/* Related SyncStream Highlights filling the center space */}
-          <div className="hidden xl:flex flex-col gap-3 flex-1 min-w-[230px] max-w-[320px] text-left">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#a78bfa] px-1">
+          <div className="hidden xl:flex flex-col gap-3 flex-1 min-w-[240px] max-w-[330px] text-left">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#a78bfa] px-1">
               Inside SyncStream
             </div>
             {[
               {
-                icon: <Mic className="w-4 h-4 text-emerald-400" />,
+                icon: <Mic className="w-4.5 h-4.5 text-emerald-400" />,
                 bg: 'bg-emerald-500/15 border-emerald-500/25',
                 title: 'Drop-In Voice Lounges',
                 desc: 'Hop into always-on audio channels and Push-to-Talk with one click.',
               },
               {
-                icon: <Lock className="w-4 h-4 text-[#a78bfa]" />,
+                icon: <Lock className="w-4.5 h-4.5 text-[#a78bfa]" />,
                 bg: 'bg-[#7C3AED]/15 border-[#7C3AED]/25',
                 title: 'Zero-Knowledge E2EE',
                 desc: 'Direct Messages & media sealed locally with AES-256-GCM.',
               },
               {
-                icon: <Palette className="w-4 h-4 text-sky-400" />,
+                icon: <Palette className="w-4.5 h-4.5 text-sky-400" />,
                 bg: 'bg-sky-500/15 border-sky-500/25',
                 title: 'Whiteboard & Skribbl.io',
                 desc: 'Collaborate on live canvases, instant Polls & multiplayer games.',
               },
               {
-                icon: <ShieldCheck className="w-4 h-4 text-amber-400" />,
+                icon: <ShieldCheck className="w-4.5 h-4.5 text-amber-400" />,
                 bg: 'bg-amber-500/15 border-amber-500/25',
                 title: 'TOTP 2FA & RBAC',
                 desc: 'Authenticator 2FA, private invite rooms & custom moderation.',
@@ -257,14 +257,14 @@ const LoginPage: React.FC = () => {
             ].map((item) => (
               <div
                 key={item.title}
-                className="p-3.5 rounded-xl bg-[#0f111a]/80 border border-white/10 backdrop-blur-md flex items-start gap-3 hover:border-[#7C3AED]/40 transition-colors"
+                className="p-3.5 rounded-xl bg-[#0f111a]/80 border border-white/10 backdrop-blur-md flex items-start gap-3.5 hover:border-[#7C3AED]/40 transition-colors"
               >
-                <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${item.bg}`}>
+                <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${item.bg}`}>
                   {item.icon}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-xs font-semibold text-white">{item.title}</h3>
-                  <p className="text-[11px] text-[#94a3b8] leading-snug mt-0.5">{item.desc}</p>
+                  <h3 className="text-sm font-semibold text-white">{item.title}</h3>
+                  <p className="text-[13px] text-[#cbd5e1] leading-snug mt-0.5">{item.desc}</p>
                 </div>
               </div>
             ))}
@@ -272,54 +272,54 @@ const LoginPage: React.FC = () => {
         </div>
 
         {/* Features List */}
-        <div className="relative z-10 grid grid-cols-3 gap-4 mt-2 text-left">
+        <div className="relative z-10 grid grid-cols-3 gap-5 mt-3 text-left">
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#252d41] flex items-center justify-center shrink-0 border border-white/5">
-              <svg className="w-4.5 h-4.5 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
+            <div className="w-10 h-10 rounded-lg bg-[#252d41] flex items-center justify-center shrink-0 border border-white/5">
+              <svg className="w-5 h-5 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
             </div>
             <div>
-              <h3 className="text-white text-sm font-semibold mb-0.5">Instant Messaging</h3>
-              <p className="text-xs text-[#94a3b8]">Send and receive messages in real-time.</p>
+              <h3 className="text-white text-base font-semibold mb-0.5">Instant Messaging</h3>
+              <p className="text-sm text-[#cbd5e1]">Send and receive messages in real-time.</p>
             </div>
           </div>
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#252d41] flex items-center justify-center shrink-0 border border-white/5">
-              <svg className="w-4.5 h-4.5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
+            <div className="w-10 h-10 rounded-lg bg-[#252d41] flex items-center justify-center shrink-0 border border-white/5">
+              <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
             </div>
             <div>
-              <h3 className="text-white text-sm font-semibold mb-0.5">Online Presence</h3>
-              <p className="text-xs text-[#94a3b8]">See who&apos;s online and active in your rooms.</p>
+              <h3 className="text-white text-base font-semibold mb-0.5">Online Presence</h3>
+              <p className="text-sm text-[#cbd5e1]">See who&apos;s online and active in your rooms.</p>
             </div>
           </div>
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#252d41] flex items-center justify-center shrink-0 border border-white/5">
-              <Flame className="w-4.5 h-4.5 text-orange-400" />
+            <div className="w-10 h-10 rounded-lg bg-[#252d41] flex items-center justify-center shrink-0 border border-white/5">
+              <Flame className="w-5 h-5 text-orange-400" />
             </div>
             <div>
-              <h3 className="text-white text-sm font-semibold mb-0.5">Vanish Mode &amp; Media</h3>
-              <p className="text-xs text-[#94a3b8]">10s self-destruct chats &amp; 25 MB files.</p>
+              <h3 className="text-white text-base font-semibold mb-0.5">Vanish Mode &amp; Media</h3>
+              <p className="text-sm text-[#cbd5e1]">10s self-destruct chats &amp; 25 MB files.</p>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="relative z-10 mt-4 text-xs text-[#94a3b8] text-left">
-          © 2026 SyncStream. All rights reserved.
+        <div className="relative z-10 mt-4 text-sm text-[#94a3b8] text-left">
+          © 2027 SyncStream. All rights reserved.
         </div>
       </div>
 
       {/* RIGHT COLUMN: Login Form (aligned to extreme right on desktop) */}
       <div className="w-full lg:w-[42%] xl:w-[37%] 2xl:w-[35%] flex items-center justify-center lg:justify-end p-6 sm:p-10 lg:pl-2 lg:pr-6 xl:pr-8 relative z-10">
-        <div className="w-full max-w-[460px] glass-panel p-8 sm:p-9 rounded-2xl relative z-10 shadow-2xl text-left animate-fade-in-up">
+        <div className="w-full max-w-[480px] glass-panel p-8 sm:p-9 rounded-2xl relative z-10 shadow-2xl text-left animate-fade-in-up">
           {/* Mobile Logo */}
-          <div className="flex lg:hidden items-center justify-center gap-3 mb-8 cursor-pointer animate-fade-in-up animation-delay-100" onClick={() => navigate('/')}>
+          <div className="flex lg:hidden items-center justify-center gap-2.5 mb-8 cursor-pointer animate-fade-in-up animation-delay-100" onClick={() => navigate('/')}>
             <SyncStreamLogo className="w-8 h-8" />
-            <span className="text-xl font-bold tracking-tight text-white">SyncStream</span>
+            <img src="/name.png" alt="SyncStream" className="h-8 w-36 object-contain shrink-0" />
           </div>
 
           <div className="text-center mb-8">
-            <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2">Log in to your account</h2>
-            <p className="text-sm text-[#94a3b8]">Welcome back! Please enter your details.</p>
+            <h2 className="text-3xl font-bold text-white mb-2">Log in to your account</h2>
+            <p className="text-base text-[#cbd5e1]">Welcome back! Please enter your details.</p>
           </div>
 
           {/* Social Logins */}
@@ -327,7 +327,7 @@ const LoginPage: React.FC = () => {
             <button
               onClick={() => setOauthModal({ isOpen: true, provider: 'Google' })}
               type="button"
-              className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-[#1b2336] hover:bg-[#252d41] border border-white/5 transition-colors text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/50 cursor-pointer"
+              className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-[#1b2336] hover:bg-[#252d41] border border-white/5 transition-colors text-white text-base font-medium focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/50 cursor-pointer"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
@@ -340,7 +340,7 @@ const LoginPage: React.FC = () => {
             <button
               onClick={() => setOauthModal({ isOpen: true, provider: 'GitHub' })}
               type="button"
-              className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-[#1b2336] hover:bg-[#252d41] border border-white/5 transition-colors text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/50 cursor-pointer"
+              className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-[#1b2336] hover:bg-[#252d41] border border-white/5 transition-colors text-white text-base font-medium focus:outline-none focus:ring-2 focus:ring-[#6d28d9]/50 cursor-pointer"
             >
               <svg aria-hidden="true" className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
                 <path clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" fillRule="evenodd"></path>
@@ -357,7 +357,7 @@ const LoginPage: React.FC = () => {
           </div>
 
           {errorMsg && (
-            <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 text-xs rounded-xl mb-4">
+            <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-xl mb-4">
               {errorMsg}
             </div>
           )}
@@ -365,7 +365,7 @@ const LoginPage: React.FC = () => {
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-[#e2e8f0] mb-2" htmlFor="email">Email or Username</label>
+              <label className="block text-base font-medium text-[#e2e8f0] mb-2" htmlFor="email">Email or Username</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <svg className="h-5 w-5 text-[#94a3b8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -380,13 +380,13 @@ const LoginPage: React.FC = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full pl-11 pr-4 py-3 bg-[#1b2336] border border-white/10 rounded-xl text-white placeholder-[#94a3b8] focus:ring-2 focus:ring-[#6d28d9] focus:border-transparent transition-all outline-none text-sm"
+                  className="block w-full pl-11 pr-4 py-3 bg-[#1b2336] border border-white/10 rounded-xl text-white placeholder-[#94a3b8] focus:ring-2 focus:ring-[#6d28d9] focus:border-transparent transition-all outline-none text-base"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[#e2e8f0] mb-2" htmlFor="password">Password</label>
+              <label className="block text-base font-medium text-[#e2e8f0] mb-2" htmlFor="password">Password</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <svg className="h-5 w-5 text-[#94a3b8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -401,7 +401,7 @@ const LoginPage: React.FC = () => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full pl-11 pr-12 py-3 bg-[#1b2336] border border-white/10 rounded-xl text-white placeholder-[#94a3b8] focus:ring-2 focus:ring-[#6d28d9] focus:border-transparent transition-all outline-none text-sm"
+                  className="block w-full pl-11 pr-12 py-3 bg-[#1b2336] border border-white/10 rounded-xl text-white placeholder-[#94a3b8] focus:ring-2 focus:ring-[#6d28d9] focus:border-transparent transition-all outline-none text-base"
                 />
                 <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
                   <button
@@ -421,7 +421,7 @@ const LoginPage: React.FC = () => {
 
             {requiresTwoFactor && (
               <div>
-                <label className="block text-sm font-medium text-[#e2e8f0] mb-2" htmlFor="two-factor-code">
+                <label className="block text-base font-medium text-[#e2e8f0] mb-2" htmlFor="two-factor-code">
                   Two-Factor Authentication Code
                 </label>
                 <input
@@ -432,7 +432,7 @@ const LoginPage: React.FC = () => {
                   placeholder="Enter 6-digit TOTP code"
                   value={twoFactorCode}
                   onChange={(e) => setTwoFactorCode(e.target.value)}
-                  className="block w-full px-4 py-3 bg-[#1b2336] border border-[#6d28d9]/60 rounded-xl text-white placeholder-[#94a3b8] focus:ring-2 focus:ring-[#6d28d9] focus:border-transparent transition-all outline-none text-sm tracking-widest"
+                  className="block w-full px-4 py-3 bg-[#1b2336] border border-[#6d28d9]/60 rounded-xl text-white placeholder-[#94a3b8] focus:ring-2 focus:ring-[#6d28d9] focus:border-transparent transition-all outline-none text-base tracking-widest"
                 />
               </div>
             )}
@@ -447,7 +447,7 @@ const LoginPage: React.FC = () => {
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="h-4 w-4 rounded bg-[#1b2336] border-white/20 text-[#6d28d9] focus:ring-[#6d28d9]/50 focus:ring-offset-[#060e20] transition-colors"
                 />
-                <label className="ml-2 block text-sm text-[#e2e8f0] cursor-pointer" htmlFor="remember-me">Remember me</label>
+                <label className="ml-2 block text-base text-[#e2e8f0] cursor-pointer" htmlFor="remember-me">Remember me</label>
               </div>
               <div className="flex justify-end">
                 <a
@@ -457,7 +457,7 @@ const LoginPage: React.FC = () => {
                     setForgotStep('request');
                     setForgotModalOpen(true);
                   }}
-                  className="font-medium text-[#818cf8] hover:text-[#a78bfa] transition-colors cursor-pointer"
+                  className="text-base font-medium text-[#818cf8] hover:text-[#a78bfa] transition-colors cursor-pointer"
                   href="#forgot"
                 >
                   Forgot password?
@@ -468,7 +468,7 @@ const LoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={submitting || !isBackendOnline}
-              className="w-full flex justify-center items-center gap-2 py-3.5 px-4 border border-transparent rounded-xl shadow-sm text-base font-semibold text-white btn-gradient focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#6d28d9] focus:ring-offset-[#060e20] transition-all hover:scale-[1.02] active:scale-[0.98] mt-6 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full flex justify-center items-center gap-2 py-3.5 px-4 border border-transparent rounded-xl shadow-sm text-lg font-semibold text-white btn-gradient focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#6d28d9] focus:ring-offset-[#060e20] transition-all hover:scale-[1.02] active:scale-[0.98] mt-6 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {submitting ? 'Authenticating...' : !isBackendOnline ? 'Server Offline' : 'Log In →'}
             </button>
@@ -479,13 +479,13 @@ const LoginPage: React.FC = () => {
             <div className="shrink-0">
               <svg className="w-5 h-5 text-[#818cf8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path></svg>
             </div>
-            <p className="text-left text-xs text-[#9ca3af] leading-relaxed">
+            <p className="text-left text-sm text-[#cbd5e1] leading-relaxed">
               We never share your data with third parties. Read our <a onClick={(e) => { e.preventDefault(); addToast("SyncStream Privacy Policy: We secure your email and profile configurations natively using JWT and encrypted MongoDB clusters.", "info"); }} className="text-[#818cf8] hover:underline cursor-pointer" href="#privacy">Privacy Policy</a> to learn more.
             </p>
           </div>
 
           <div className="mt-6 text-center">
-            <p className="text-sm text-[#94a3b8]">
+            <p className="text-base text-[#cbd5e1]">
               Don't have an account? <Link to="/register" state={location.state} className="font-medium text-[#818cf8] hover:text-[#a78bfa] transition-colors">Sign up</Link>
             </p>
           </div>
