@@ -14,6 +14,7 @@ import {
   Settings,
 } from 'lucide-react';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
+import SiteFooter from '../components/ui/SiteFooter';
 
 interface DocSection {
   id: string;
@@ -81,18 +82,18 @@ const DocsPage: React.FC = () => {
     <div className="min-h-screen bg-[#050614] text-[#F3F4F6] flex flex-col font-sans antialiased relative">
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-white/5 bg-[#050614]/85 backdrop-blur-md">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
           <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity">
-              <SyncStreamLogo className="w-10 h-10" />
+            <Link to="/" className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
+              <SyncStreamLogo className="w-9 h-9" />
               <img src="/name.png" alt="SyncStream" className="h-9 w-40 object-contain shrink-0" />
             </Link>
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#7C3AED]/15 text-[#c4b5fd] border border-[#7C3AED]/30">
-              <BookOpen className="w-3.5 h-3.5" /> Documentation
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold bg-[#7C3AED]/15 text-[#c4b5fd] border border-[#7C3AED]/30">
+              <BookOpen className="w-4 h-4" /> Documentation
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-gray-300">
+          <nav className="hidden md:flex items-center gap-6 text-base font-medium text-gray-200">
             <Link to="/" className="hover:text-white transition-colors inline-flex items-center gap-1.5">
               <ArrowLeft className="w-4 h-4" /> Home
             </Link>
@@ -107,7 +108,7 @@ const DocsPage: React.FC = () => {
             </a>
             <Link
               to="/register"
-              className="px-4 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white transition-colors"
+              className="px-5 py-2.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white transition-colors"
             >
               Get Started Free
             </Link>
@@ -127,7 +128,7 @@ const DocsPage: React.FC = () => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter docs..."
-                className="w-full bg-[#151723] border border-white/10 rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#7C3AED]"
+                className="w-full bg-[#151723] border border-white/10 rounded-xl pl-9 pr-3 py-2.5 text-base text-white placeholder-gray-500 focus:outline-none focus:border-[#7C3AED]"
               />
             </div>
 
@@ -136,16 +137,16 @@ const DocsPage: React.FC = () => {
                 <a
                   key={section.id}
                   href={`#${section.id}`}
-                  className="block px-3 py-2 rounded-lg text-sm text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
+                  className="block px-3 py-2 rounded-lg text-base text-gray-200 hover:text-white hover:bg-white/5 transition-colors"
                 >
-                  <div className="text-[10px] uppercase tracking-wider text-[#a78bfa] font-semibold">
+                  <div className="text-xs uppercase tracking-wider text-[#a78bfa] font-semibold">
                     {section.category}
                   </div>
                   <div className="font-medium">{section.title}</div>
                 </a>
               ))}
               {filteredSections.length === 0 && (
-                <p className="text-xs text-gray-500 px-3 py-2">No matching sections found.</p>
+                <p className="text-sm text-gray-400 px-3 py-2">No matching sections found.</p>
               )}
             </nav>
           </div>
@@ -158,7 +159,7 @@ const DocsPage: React.FC = () => {
             <h1 className="text-3xl sm:text-5xl font-bold text-white mb-4">
               SyncStream <span className="text-gradient">Documentation</span>
             </h1>
-            <p className="text-base sm:text-lg text-gray-300 leading-relaxed max-w-3xl">
+            <p className="text-base sm:text-xl text-gray-200 leading-relaxed max-w-3xl">
               Complete setup guide, environment reference, REST &amp; STOMP WebSocket API catalog,
               slash commands, and End-to-End Encryption specifications for running and integrating SyncStream.
             </p>
@@ -170,7 +171,7 @@ const DocsPage: React.FC = () => {
               <Terminal className="w-6 h-6 text-[#a78bfa]" />
               <h2 className="text-2xl font-bold text-white">Quick Start &amp; Local Setup</h2>
             </div>
-            <p className="text-gray-300 text-sm sm:text-base leading-relaxed">
+            <p className="text-gray-200 text-base leading-relaxed">
               Prerequisites: <strong>Java 21</strong>, <strong>Maven 3.9+</strong>, <strong>Node.js 20+</strong>,{' '}
               <strong>MongoDB</strong> (<code className="text-[#c4b5fd]">27017</code>), and <strong>Redis</strong>{' '}
               (<code className="text-[#c4b5fd]">6379</code>) — or run all services together with Docker Compose.
@@ -198,8 +199,8 @@ npm install && npm run dev`}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="p-6 rounded-2xl bg-[#0f111a]/80 border border-white/10 space-y-2.5">
-                <h3 className="text-base font-semibold text-white">Backend (Spring Boot)</h3>
-                <ul className="space-y-1.5 text-xs sm:text-sm text-gray-300 font-mono">
+                <h3 className="text-lg font-semibold text-white">Backend (Spring Boot)</h3>
+                <ul className="space-y-2 text-sm text-gray-200 font-mono">
                   <li>PORT=8080</li>
                   <li>SPRING_DATA_MONGODB_URI=mongodb://localhost:27017/syncstream</li>
                   <li>SPRING_DATA_REDIS_HOST=localhost</li>
@@ -213,8 +214,8 @@ npm install && npm run dev`}
                 </ul>
               </div>
               <div className="p-6 rounded-2xl bg-[#0f111a]/80 border border-white/10 space-y-2.5">
-                <h3 className="text-base font-semibold text-white">Frontend (Vite + WebRTC)</h3>
-                <ul className="space-y-1.5 text-xs sm:text-sm text-gray-300 font-mono">
+                <h3 className="text-lg font-semibold text-white">Frontend (Vite + WebRTC)</h3>
+                <ul className="space-y-2 text-sm text-gray-200 font-mono">
                   <li>VITE_API_BASE_URL=http://localhost:8080</li>
                   <li>VITE_WS_URL=ws://localhost:8080/ws</li>
                   <li>VITE_STUN_URL=stun:stun.l.google.com:19302</li>
@@ -233,44 +234,44 @@ npm install && npm run dev`}
               <h2 className="text-2xl font-bold text-white">REST API Reference</h2>
             </div>
             <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#0f111a]/80">
-              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <table className="w-full text-left border-collapse text-sm sm:text-base">
                 <thead>
-                  <tr className="border-b border-white/10 bg-[#151723] text-gray-300">
+                  <tr className="border-b border-white/10 bg-[#151723] text-gray-200">
                     <th className="py-3 px-4 font-semibold">Domain</th>
                     <th className="py-3 px-4 font-semibold">Key Endpoints</th>
                     <th className="py-3 px-4 font-semibold">Description</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5 text-gray-300">
+                <tbody className="divide-y divide-white/5 text-gray-200">
                   <tr>
-                    <td className="py-3 px-4 font-semibold text-white">Auth &amp; 2FA</td>
-                    <td className="py-3 px-4 font-mono text-[#c4b5fd]">/api/auth/register, /login, /2fa/*, /forgot-password, /reset-password</td>
-                    <td className="py-3 px-4">JWT login/signup, RFC 6238 TOTP setup/verification, and 6-digit password reset.</td>
+                    <td className="py-3.5 px-4 font-semibold text-white">Auth &amp; 2FA</td>
+                    <td className="py-3.5 px-4 font-mono text-sm text-[#c4b5fd]">/api/auth/register, /login, /2fa/*, /forgot-password, /reset-password</td>
+                    <td className="py-3.5 px-4">JWT login/signup, RFC 6238 TOTP setup/verification, and 6-digit password reset.</td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-4 font-semibold text-white">Rooms &amp; RBAC</td>
-                    <td className="py-3 px-4 font-mono text-[#c4b5fd]">/api/rooms, /join, /members, /roles</td>
-                    <td className="py-3 px-4">Public/Private room CRUD, invite code joining, slow mode, mute/ban, and custom roles.</td>
+                    <td className="py-3.5 px-4 font-semibold text-white">Rooms &amp; RBAC</td>
+                    <td className="py-3.5 px-4 font-mono text-sm text-[#c4b5fd]">/api/rooms, /join, /members, /roles</td>
+                    <td className="py-3.5 px-4">Public/Private room CRUD, invite code joining, slow mode, mute/ban, and custom roles.</td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-4 font-semibold text-white">Messages &amp; Polls</td>
-                    <td className="py-3 px-4 font-mono text-[#c4b5fd]">/api/rooms/{'{id}'}/messages, /search, /api/messages/{'{id}'}/react</td>
-                    <td className="py-3 px-4">Paginated history, full-text search, emoji reactions, bookmarks, threads, and polls.</td>
+                    <td className="py-3.5 px-4 font-semibold text-white">Messages &amp; Polls</td>
+                    <td className="py-3.5 px-4 font-mono text-sm text-[#c4b5fd]">/api/rooms/{'{id}'}/messages, /search, /api/messages/{'{id}'}/react</td>
+                    <td className="py-3.5 px-4">Paginated history, full-text search, emoji reactions, bookmarks, threads, and polls.</td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-4 font-semibold text-white">Voice &amp; Canvas</td>
-                    <td className="py-3 px-4 font-mono text-[#c4b5fd]">/api/voice-lounges/*, /api/whiteboard/{'{roomId}'}</td>
-                    <td className="py-3 px-4">Drop-in Voice Lounge state sync and persistent room Whiteboard stroke snapshots.</td>
+                    <td className="py-3.5 px-4 font-semibold text-white">Voice &amp; Canvas</td>
+                    <td className="py-3.5 px-4 font-mono text-sm text-[#c4b5fd]">/api/voice-lounges/*, /api/whiteboard/{'{roomId}'}</td>
+                    <td className="py-3.5 px-4">Drop-in Voice Lounge state sync and persistent room Whiteboard stroke snapshots.</td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-4 font-semibold text-white">Files &amp; Hooks</td>
-                    <td className="py-3 px-4 font-mono text-[#c4b5fd]">/api/files/upload, /api/files/{'{id}'}, /api/rooms/{'{id}'}/webhooks</td>
-                    <td className="py-3 px-4">Authenticated 25 MB MongoDB GridFS uploads/downloads and room webhook integrations.</td>
+                    <td className="py-3.5 px-4 font-semibold text-white">Files &amp; Hooks</td>
+                    <td className="py-3.5 px-4 font-mono text-sm text-[#c4b5fd]">/api/files/upload, /api/files/{'{id}'}, /api/rooms/{'{id}'}/webhooks</td>
+                    <td className="py-3.5 px-4">Authenticated 25 MB MongoDB GridFS uploads/downloads and room webhook integrations.</td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-4 font-semibold text-white">Activity &amp; Health</td>
-                    <td className="py-3 px-4 font-mono text-[#c4b5fd]">/api/activity, /api/push/*, /api/health</td>
-                    <td className="py-3 px-4">Live user activity feed, VAPID Web Push subscriptions, and health probes.</td>
+                    <td className="py-3.5 px-4 font-semibold text-white">Activity &amp; Health</td>
+                    <td className="py-3.5 px-4 font-mono text-sm text-[#c4b5fd]">/api/activity, /api/push/*, /api/health</td>
+                    <td className="py-3.5 px-4">Live user activity feed, VAPID Web Push subscriptions, and health probes.</td>
                   </tr>
                 </tbody>
               </table>
@@ -283,7 +284,7 @@ npm install && npm run dev`}
               <Zap className="w-6 h-6 text-amber-400" />
               <h2 className="text-2xl font-bold text-white">STOMP WebSockets &amp; WebRTC Signaling</h2>
             </div>
-            <p className="text-gray-300 text-sm sm:text-base leading-relaxed">
+            <p className="text-gray-200 text-base leading-relaxed">
               Clients connect over STOMP at <code className="text-[#c4b5fd]">/ws</code> using a Bearer JWT header.
               All room broadcasts propagate through Redis Pub/Sub so horizontal Spring Boot instances remain synchronized.
             </p>
@@ -306,9 +307,9 @@ npm install && npm run dev`}
               <h2 className="text-2xl font-bold text-white">Slash Commands &amp; Shortcuts</h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-6 rounded-2xl bg-[#0f111a]/80 border border-white/10 space-y-2">
-                <h3 className="text-base font-semibold text-white">Room Slash Commands</h3>
-                <ul className="space-y-1.5 text-sm text-gray-300">
+              <div className="p-6 rounded-2xl bg-[#0f111a]/80 border border-white/10 space-y-2.5">
+                <h3 className="text-lg font-semibold text-white">Room Slash Commands</h3>
+                <ul className="space-y-2 text-base text-gray-200">
                   <li><code className="text-[#c4b5fd]">/poll &quot;Question?&quot; Opt1, Opt2</code> — Launch a live interactive poll</li>
                   <li><code className="text-[#c4b5fd]">/skribbl</code> — Embed &amp; share a Skribbl.io Draw &amp; Guess room</li>
                   <li><code className="text-[#c4b5fd]">/tictactoe</code> — Start interactive Tic-Tac-Toe (PvP or SyncBot)</li>
@@ -316,12 +317,12 @@ npm install && npm run dev`}
                   <li><code className="text-[#c4b5fd]">/addemoji</code> &amp; <code className="text-[#c4b5fd]">/shrug</code> — Custom emojis &amp; quick expressions</li>
                 </ul>
               </div>
-              <div className="p-6 rounded-2xl bg-[#0f111a]/80 border border-white/10 space-y-2">
-                <h3 className="text-base font-semibold text-white">Keyboard Shortcuts &amp; Modes</h3>
-                <ul className="space-y-1.5 text-sm text-gray-300">
-                  <li><kbd className="px-2 py-0.5 rounded bg-white/10 text-xs">Ctrl / Cmd + K</kbd> — Open Global Search across rooms &amp; messages</li>
-                  <li><kbd className="px-2 py-0.5 rounded bg-white/10 text-xs">@</kbd> — Autocomplete room member mentions</li>
-                  <li><kbd className="px-2 py-0.5 rounded bg-white/10 text-xs">Enter</kbd> / <kbd className="px-2 py-0.5 rounded bg-white/10 text-xs">Shift + Enter</kbd> — Send or insert newline</li>
+              <div className="p-6 rounded-2xl bg-[#0f111a]/80 border border-white/10 space-y-2.5">
+                <h3 className="text-lg font-semibold text-white">Keyboard Shortcuts &amp; Modes</h3>
+                <ul className="space-y-2 text-base text-gray-200">
+                  <li><kbd className="px-2 py-0.5 rounded bg-white/10 text-sm">Ctrl / Cmd + K</kbd> — Open Global Search across rooms &amp; messages</li>
+                  <li><kbd className="px-2 py-0.5 rounded bg-white/10 text-sm">@</kbd> — Autocomplete room member mentions</li>
+                  <li><kbd className="px-2 py-0.5 rounded bg-white/10 text-sm">Enter</kbd> / <kbd className="px-2 py-0.5 rounded bg-white/10 text-sm">Shift + Enter</kbd> — Send or insert newline</li>
                   <li><strong>Vanish Fire Toggle</strong> — Send self-destructing messages with 10s server TTL</li>
                 </ul>
               </div>
@@ -334,7 +335,7 @@ npm install && npm run dev`}
               <Shield className="w-6 h-6 text-emerald-400" />
               <h2 className="text-2xl font-bold text-white">E2EE &amp; Security Architecture</h2>
             </div>
-            <div className="p-6 rounded-2xl bg-[#0f111a]/80 border border-white/10 space-y-3 text-sm sm:text-base text-gray-300 leading-relaxed">
+            <div className="p-6 rounded-2xl bg-[#0f111a]/80 border border-white/10 space-y-3 text-base text-gray-200 leading-relaxed">
               <p>
                 <strong>Client-Side Encryption:</strong> Direct Messages use browser WebCrypto{' '}
                 <code className="text-[#c4b5fd]">AES-256-GCM</code> key derivation and local encryption before payloads leave the client.
@@ -349,10 +350,7 @@ npm install && npm run dev`}
         </main>
       </div>
 
-      {/* Footer */}
-      <footer className="border-t border-white/5 py-8 text-center text-xs text-gray-500 bg-[#050614]">
-        © 2026 SyncStream. MIT Licensed Open-Source Collaboration Platform.
-      </footer>
+      <SiteFooter subtitle="MIT Licensed Open-Source Collaboration Platform & Technical Docs." />
     </div>
   );
 };

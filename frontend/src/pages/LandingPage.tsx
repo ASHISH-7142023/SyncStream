@@ -17,6 +17,7 @@ import {
   Server,
 } from 'lucide-react';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
+import SiteFooter from '../components/ui/SiteFooter';
 import AppPreviewMockup from '../components/ui/AppPreviewMockup';
 import CursorGrid from '../components/ui/CursorGrid';
 import GitHubStarsButton from '../components/ui/GitHubStarsButton';
@@ -173,27 +174,27 @@ const LandingPage: React.FC = () => {
       {/* Header bar */}
       <header className="relative z-50 w-full border-b border-white/5 bg-[#050614]/80 backdrop-blur-md sticky top-0">
         <div className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-[88px]">
+          <div className="flex justify-between items-center h-[72px]">
             {/* Logo */}
-            <div className="flex items-center gap-3.5 cursor-pointer" onClick={() => navigate('/')}>
-              <SyncStreamLogo className="w-11 h-11" />
-              <img src="/name.png" alt="SyncStream" className="h-11 w-52 object-contain shrink-0" />
+            <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => navigate('/')}>
+              <SyncStreamLogo className="w-9 h-9" />
+              <img src="/name.png" alt="SyncStream" className="h-9 w-40 object-contain shrink-0" />
             </div>
 
             {/* Desktop Nav */}
             <nav className="hidden md:flex items-center gap-8">
-              <a className="text-sm font-medium text-gray-300 hover:text-white transition-colors" href="#features">Features</a>
-              <a className="text-sm font-medium text-gray-300 hover:text-white transition-colors" href="#how">How It Works</a>
-              <a className="text-sm font-medium text-gray-300 hover:text-white transition-colors" href="#pricing">Pricing</a>
-              <Link to="/about" className="text-sm font-medium text-gray-300 hover:text-white transition-colors">About Us</Link>
-              <Link to="/docs" className="text-sm font-medium text-gray-300 hover:text-white transition-colors">Docs</Link>
+              <a className="text-base font-medium text-gray-200 hover:text-white transition-colors" href="#features">Features</a>
+              <a className="text-base font-medium text-gray-200 hover:text-white transition-colors" href="#how">How It Works</a>
+              <a className="text-base font-medium text-gray-200 hover:text-white transition-colors" href="#pricing">Pricing</a>
+              <Link to="/about" className="text-base font-medium text-gray-200 hover:text-white transition-colors">About Us</Link>
+              <Link to="/docs" className="text-base font-medium text-gray-200 hover:text-white transition-colors">Docs</Link>
             </nav>
 
             {/* Header action buttons */}
             <div className="hidden md:flex items-center gap-3">
               <GitHubStarsButton repo="ASHISH-7142023/SyncStream" />
-              <Link to="/login" className="text-sm font-medium text-gray-300 hover:text-white px-4 py-2 rounded-lg border border-white/10 hover:border-white/20 transition-all">Login</Link>
-              <Link to="/register" className="text-sm font-medium text-white bg-[#7C3AED] hover:bg-[#6D28D9] px-5 py-2.5 rounded-lg transition-all shadow-[0_0_15px_rgba(124,58,237,0.5)]">Get Started Free</Link>
+              <Link to="/login" className="text-base font-medium text-gray-200 hover:text-white px-4 py-2 rounded-lg border border-white/10 hover:border-white/20 transition-all">Login</Link>
+              <Link to="/register" className="text-base font-medium text-white bg-[#7C3AED] hover:bg-[#6D28D9] px-5 py-2.5 rounded-lg transition-all shadow-[0_0_15px_rgba(124,58,237,0.5)]">Get Started Free</Link>
             </div>
           </div>
         </div>
@@ -207,9 +208,9 @@ const LandingPage: React.FC = () => {
             {/* Hero Left content block */}
             <div className="flex flex-col gap-8 max-w-2xl lg:col-span-5 lg:-translate-x-1 xl:-translate-x-2">
               {/* Badge */}
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#7C3AED]/30 bg-[#7C3AED]/10 w-fit">
-                <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
-                <span className="text-xs font-medium text-[#c4b5fd]">Real-time • Secure • Scalable</span>
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#7C3AED]/30 bg-[#7C3AED]/10 w-fit">
+                <span className="w-2.5 h-2.5 rounded-full bg-green-400 animate-pulse"></span>
+                <span className="text-sm font-medium text-[#c4b5fd]">Real-time • Secure • Scalable</span>
               </div>
 
               {/* Headline */}
@@ -268,7 +269,7 @@ const LandingPage: React.FC = () => {
                     },
                   ]}
                 />
-                <div className="text-sm text-gray-400">
+                <div className="text-base text-gray-300">
                   Join 10,000+ teams already<br />collaborating on SyncStream
                 </div>
               </div>
@@ -331,13 +332,13 @@ const LandingPage: React.FC = () => {
         {/* Feature Grid */}
         <section id="features" className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 mt-24 scroll-mt-24">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-[#7C3AED]/15 text-[#c4b5fd] border border-[#7C3AED]/30 mb-4">
+            <span className="inline-flex items-center px-3.5 py-1.5 rounded-full text-sm font-semibold uppercase tracking-wider bg-[#7C3AED]/15 text-[#c4b5fd] border border-[#7C3AED]/30 mb-4">
               Everything Included
             </span>
-            <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3">
+            <h2 className="text-3xl sm:text-5xl font-bold text-white mb-4">
               Every tool your team needs in one real-time workspace
             </h2>
-            <p className="text-gray-400 text-sm sm:text-base">
+            <p className="text-gray-300 text-base sm:text-lg">
               From drop-in Voice Lounges and E2EE Direct Messages to shared Whiteboards, Polls, and Skribbl.io.
             </p>
           </div>
@@ -347,8 +348,8 @@ const LandingPage: React.FC = () => {
                 <div className="w-14 h-14 rounded-2xl bg-[#7C3AED]/10 border border-[#7C3AED]/20 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform text-[#a78bfa] shadow-[0_0_15px_rgba(124,58,237,0.15)]">
                   {f.icon}
                 </div>
-                <h3 className="text-white text-base font-semibold mb-2 tracking-wide">{f.title}</h3>
-                <p className="text-sm text-gray-400 leading-relaxed max-w-sm">{f.desc}</p>
+                <h3 className="text-white text-lg font-semibold mb-2 tracking-wide">{f.title}</h3>
+                <p className="text-base text-gray-300 leading-relaxed max-w-sm">{f.desc}</p>
               </div>
             ))}
           </div>
@@ -357,8 +358,8 @@ const LandingPage: React.FC = () => {
         {/* How It Works */}
         <section id="how" className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 mt-28 scroll-mt-24">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3">How SyncStream Works</h2>
-            <p className="text-gray-400 text-sm sm:text-base">
+            <h2 className="text-3xl sm:text-5xl font-bold text-white mb-4">How SyncStream Works</h2>
+            <p className="text-gray-300 text-base sm:text-lg">
               Launch your workspace in under a minute with zero setup overhead.
             </p>
           </div>
@@ -381,9 +382,9 @@ const LandingPage: React.FC = () => {
               },
             ].map((item) => (
               <div key={item.step} className="p-7 rounded-2xl bg-[#0f111a]/75 border border-white/10">
-                <div className="text-xs font-mono font-bold text-[#a78bfa] mb-3">STEP {item.step}</div>
-                <h3 className="text-lg font-bold text-white mb-2">{item.title}</h3>
-                <p className="text-sm text-gray-400 leading-relaxed">{item.desc}</p>
+                <div className="text-sm font-mono font-bold text-[#a78bfa] mb-3">STEP {item.step}</div>
+                <h3 className="text-xl font-bold text-white mb-2.5">{item.title}</h3>
+                <p className="text-base text-gray-300 leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>
@@ -392,13 +393,13 @@ const LandingPage: React.FC = () => {
         {/* Indian Currency Pricing Section */}
         <section id="pricing" className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 mt-28 scroll-mt-24">
           <div className="text-center max-w-2xl mx-auto mb-10">
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mb-4">
+            <span className="inline-flex items-center px-3.5 py-1.5 rounded-full text-sm font-semibold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mb-4">
               Simple INR Pricing (₹)
             </span>
-            <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3">
+            <h2 className="text-3xl sm:text-5xl font-bold text-white mb-4">
               Transparent plans in Indian Rupees
             </h2>
-            <p className="text-gray-400 text-sm sm:text-base mb-6">
+            <p className="text-gray-300 text-base sm:text-lg mb-6">
               Start completely free and upgrade only when your team scales. Prices exclude applicable GST.
             </p>
 
@@ -406,7 +407,7 @@ const LandingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAnnualBilling(false)}
-                className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${!annualBilling ? 'bg-[#7C3AED] text-white' : 'text-gray-400 hover:text-white'
+                className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${!annualBilling ? 'bg-[#7C3AED] text-white' : 'text-gray-300 hover:text-white'
                   }`}
               >
                 Monthly
@@ -414,7 +415,7 @@ const LandingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAnnualBilling(true)}
-                className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${annualBilling ? 'bg-[#7C3AED] text-white' : 'text-gray-400 hover:text-white'
+                className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${annualBilling ? 'bg-[#7C3AED] text-white' : 'text-gray-300 hover:text-white'
                   }`}
               >
                 Annual (Save 20%)
@@ -433,11 +434,11 @@ const LandingPage: React.FC = () => {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-4">
-                    <h3 className="text-xl font-bold text-white">{plan.name}</h3>
+                    <h3 className="text-2xl font-bold text-white">{plan.name}</h3>
                     <span
-                      className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${plan.highlighted
+                      className={`text-xs font-semibold px-3 py-1 rounded-full ${plan.highlighted
                         ? 'bg-[#7C3AED]/25 text-[#c4b5fd] border border-[#7C3AED]/40'
-                        : 'bg-white/5 text-gray-300 border border-white/10'
+                        : 'bg-white/5 text-gray-200 border border-white/10'
                         }`}
                     >
                       {plan.badge}
@@ -447,16 +448,16 @@ const LandingPage: React.FC = () => {
                     <span className="text-4xl font-extrabold text-white">
                       {annualBilling ? plan.annualPrice : plan.monthlyPrice}
                     </span>
-                    <span className="text-sm text-gray-400">{plan.period}</span>
+                    <span className="text-base text-gray-300">{plan.period}</span>
                   </div>
                   {plan.billedNote && (
-                    <div className="text-xs text-[#a78bfa] mb-3">{plan.billedNote}</div>
+                    <div className="text-sm text-[#a78bfa] mb-3">{plan.billedNote}</div>
                   )}
-                  <p className="text-sm text-gray-400 mb-6">{plan.description}</p>
+                  <p className="text-base text-gray-300 mb-6">{plan.description}</p>
                   <ul className="space-y-3 mb-8">
                     {plan.features.map((feat) => (
-                      <li key={feat} className="flex items-start gap-2.5 text-sm text-gray-200">
-                        <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                      <li key={feat} className="flex items-start gap-2.5 text-base text-gray-200">
+                        <Check className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                         <span>{feat}</span>
                       </li>
                     ))}
@@ -466,7 +467,7 @@ const LandingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={plan.onClick}
-                  className={`w-full py-3 rounded-xl font-semibold text-sm transition-all cursor-pointer ${plan.highlighted
+                  className={`w-full py-3.5 rounded-xl font-semibold text-base transition-all cursor-pointer ${plan.highlighted
                     ? 'bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-[0_0_20px_rgba(124,58,237,0.35)]'
                     : 'bg-white/5 hover:bg-white/10 text-white border border-white/10'
                     }`}
@@ -483,25 +484,25 @@ const LandingPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-left">
             <div className="p-8 rounded-2xl bg-[#0f111a]/80 border border-white/10 flex flex-col justify-between gap-6">
               <div>
-                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#a78bfa] mb-3">
+                <div className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-[#a78bfa] mb-3">
                   <BookOpen className="w-4 h-4" /> Developer &amp; User Docs
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-3">Everything you need to run &amp; extend SyncStream</h3>
-                <p className="text-sm text-gray-400 leading-relaxed mb-5">
+                <p className="text-base text-gray-300 leading-relaxed mb-5">
                   Browse the full documentation for local environment setup, environment variables, REST &amp; STOMP WebSocket APIs, slash commands, and E2EE architecture.
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-gray-300">
-                  <div className="flex items-center gap-2 bg-[#151723] px-3 py-2.5 rounded-xl border border-white/5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-gray-200">
+                  <div className="flex items-center gap-2 bg-[#151723] px-3.5 py-3 rounded-xl border border-white/5">
                     <Terminal className="w-4 h-4 text-[#a78bfa]" /> Docker &amp; Local Setup
                   </div>
-                  <div className="flex items-center gap-2 bg-[#151723] px-3 py-2.5 rounded-xl border border-white/5">
+                  <div className="flex items-center gap-2 bg-[#151723] px-3.5 py-3 rounded-xl border border-white/5">
                     <Server className="w-4 h-4 text-emerald-400" /> REST &amp; STOMP API Reference
                   </div>
                 </div>
               </div>
               <Link
                 to="/docs"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-white bg-[#7C3AED] hover:bg-[#6D28D9] px-5 py-3 rounded-xl w-fit transition-colors"
+                className="inline-flex items-center gap-2 text-base font-semibold text-white bg-[#7C3AED] hover:bg-[#6D28D9] px-5 py-3 rounded-xl w-fit transition-colors"
               >
                 Open Full Docs <ArrowRight className="w-4 h-4" />
               </Link>
@@ -509,17 +510,17 @@ const LandingPage: React.FC = () => {
 
             <div className="p-8 rounded-2xl bg-[#0f111a]/80 border border-white/10 flex flex-col justify-between gap-6">
               <div>
-                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-3">
+                <div className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-emerald-400 mb-3">
                   <ShieldCheck className="w-4 h-4" /> About SyncStream
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-3">Open-source real-time collaboration built for privacy</h3>
-                <p className="text-sm text-gray-400 leading-relaxed">
+                <p className="text-base text-gray-300 leading-relaxed">
                   Created by Ashish Ranjan Singh using Java 21, Spring Boot 3.3, React 19, MongoDB GridFS, Redis Pub/Sub, and WebRTC. Explore our engineering story, security model, and source repository.
                 </p>
               </div>
               <Link
                 to="/about"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-white bg-white/5 hover:bg-white/10 border border-white/10 px-5 py-3 rounded-xl w-fit transition-colors"
+                className="inline-flex items-center gap-2 text-base font-semibold text-white bg-white/5 hover:bg-white/10 border border-white/10 px-5 py-3 rounded-xl w-fit transition-colors"
               >
                 Read About Us <ArrowRight className="w-4 h-4" />
               </Link>
@@ -568,39 +569,7 @@ const LandingPage: React.FC = () => {
         </div>
       )}
 
-      {/* Footer */}
-      <footer className="relative z-10 border-t border-white/5 bg-[#050614]/80 mt-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
-            <SyncStreamLogo className="w-6 h-6" iconClassName="w-3.5 h-3.5" />
-            <span className="text-sm font-semibold text-gray-300">SyncStream</span>
-          </div>
-          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-gray-500">
-            <a
-              onClick={(e) => { e.preventDefault(); addToast("SyncStream Terms of Service: By using our platform, you agree to respect our code of conduct and service quotas.", "info"); }}
-              className="hover:text-white transition-colors cursor-pointer"
-              href="#terms"
-            >
-              Terms of Service
-            </a>
-            <a
-              onClick={(e) => { e.preventDefault(); addToast("SyncStream Privacy Policy: We secure your email and profile configurations natively using JWT and encrypted MongoDB clusters.", "info"); }}
-              className="hover:text-white transition-colors cursor-pointer"
-              href="#privacy"
-            >
-              Privacy Policy
-            </a>
-            <a
-              onClick={(e) => { e.preventDefault(); addToast("SyncStream Support: For inquiries or support requests, please contact help@syncstream.dev.", "info"); }}
-              className="hover:text-white transition-colors cursor-pointer"
-              href="#help"
-            >
-              Help Center
-            </a>
-          </div>
-          <p className="text-xs text-gray-500">© 2026 SyncStream. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter />
 
     </div>
   );

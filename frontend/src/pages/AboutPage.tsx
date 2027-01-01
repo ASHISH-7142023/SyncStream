@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
+import SiteFooter from '../components/ui/SiteFooter';
 
 const architecturePillars = [
   {
@@ -60,23 +61,23 @@ const AboutPage: React.FC = () => {
       <div className="absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] rounded-full bg-blue-900/10 blur-[150px] pointer-events-none" />
 
       {/* Header */}
-      <header className="relative z-10 w-full max-w-[1440px] mx-auto px-6 py-6 flex items-center justify-between border-b border-white/5">
-        <Link to="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity">
-          <SyncStreamLogo className="w-10 h-10" />
+      <header className="relative z-10 w-full max-w-[1440px] mx-auto px-6 py-4 flex items-center justify-between border-b border-white/5">
+        <Link to="/" className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
+          <SyncStreamLogo className="w-9 h-9" />
           <img src="/name.png" alt="SyncStream" className="h-9 w-40 object-contain shrink-0" />
         </Link>
-        <div className="flex items-center gap-6 text-sm font-medium">
-          <Link to="/" className="text-[#94A3B8] hover:text-white transition-colors">Home</Link>
-          <Link to="/docs" className="text-[#94A3B8] hover:text-white transition-colors">Docs</Link>
+        <div className="flex items-center gap-6 text-base font-medium">
+          <Link to="/" className="text-gray-200 hover:text-white transition-colors">Home</Link>
+          <Link to="/docs" className="text-gray-200 hover:text-white transition-colors">Docs</Link>
           <a
             href="https://github.com/ASHISH-7142023/SyncStream"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#94A3B8] hover:text-white transition-colors"
+            className="text-gray-200 hover:text-white transition-colors"
           >
             GitHub
           </a>
-          <Link to="/login" className="hidden sm:inline-block text-[#94A3B8] hover:text-white transition-colors">
+          <Link to="/login" className="hidden sm:inline-block text-gray-200 hover:text-white transition-colors">
             Login
           </Link>
           <Link
@@ -95,9 +96,9 @@ const AboutPage: React.FC = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, ease: 'easeOut' }}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#7C3AED]/10 border border-[#7C3AED]/25 text-[#c4b5fd] text-xs font-semibold uppercase tracking-widest mb-6"
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#7C3AED]/10 border border-[#7C3AED]/25 text-[#c4b5fd] text-sm font-semibold uppercase tracking-widest mb-6"
           >
-            <Globe className="w-3.5 h-3.5" />
+            <Globe className="w-4 h-4" />
             About SyncStream
           </motion.div>
 
@@ -115,7 +116,7 @@ const AboutPage: React.FC = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.16, ease: 'easeOut' }}
-            className="text-lg text-[#94A3B8] mb-10 leading-relaxed"
+            className="text-lg sm:text-xl text-[#cbd5e1] mb-10 leading-relaxed"
           >
             SyncStream started as a mission to bring Discord-grade drop-in Voice Lounges, real-time room chat,
             P2P WebRTC video calls, interactive whiteboards, and mini-games together inside one privacy-first open-source workspace.
@@ -124,13 +125,13 @@ const AboutPage: React.FC = () => {
           <div className="flex flex-wrap justify-center gap-4">
             <Link
               to="/register"
-              className="px-7 py-3.5 bg-[#7C3AED] hover:bg-[#6D28D9] text-white rounded-xl font-semibold transition-all shadow-[0_0_25px_rgba(124,58,237,0.35)] inline-flex items-center gap-2"
+              className="px-7 py-3.5 bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-base rounded-xl font-semibold transition-all shadow-[0_0_25px_rgba(124,58,237,0.35)] inline-flex items-center gap-2"
             >
               Start Collaborating <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
               to="/docs"
-              className="px-7 py-3.5 border border-white/10 hover:bg-white/5 text-white rounded-xl font-semibold transition-colors"
+              className="px-7 py-3.5 border border-white/10 hover:bg-white/5 text-white text-base rounded-xl font-semibold transition-colors"
             >
               Read Technical Docs
             </Link>
@@ -140,15 +141,15 @@ const AboutPage: React.FC = () => {
         {/* Metrics Row */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-16">
           {[
-            { icon: <ShieldCheck className="w-5 h-5 text-emerald-400" />, label: 'DM Privacy', value: 'AES-256-GCM E2EE' },
-            { icon: <Mic className="w-5 h-5 text-purple-400" />, label: 'Audio Lounges', value: 'Persistent Drop-In' },
-            { icon: <Palette className="w-5 h-5 text-sky-400" />, label: 'Live Collab', value: 'Whiteboard & Skribbl' },
-            { icon: <Code2 className="w-5 h-5 text-amber-400" />, label: 'License', value: 'MIT Open Source' },
+            { icon: <ShieldCheck className="w-6 h-6 text-emerald-400" />, label: 'DM Privacy', value: 'AES-256-GCM E2EE' },
+            { icon: <Mic className="w-6 h-6 text-purple-400" />, label: 'Audio Lounges', value: 'Persistent Drop-In' },
+            { icon: <Palette className="w-6 h-6 text-sky-400" />, label: 'Live Collab', value: 'Whiteboard & Skribbl' },
+            { icon: <Code2 className="w-6 h-6 text-amber-400" />, label: 'License', value: 'MIT Open Source' },
           ].map((stat) => (
             <div key={stat.label} className="p-6 rounded-2xl bg-[#0f111a]/80 border border-white/10 text-left">
               <div className="mb-3">{stat.icon}</div>
-              <div className="text-xl font-bold text-white">{stat.value}</div>
-              <div className="text-xs text-gray-400 mt-1">{stat.label}</div>
+              <div className="text-2xl font-bold text-white">{stat.value}</div>
+              <div className="text-sm text-gray-300 mt-1">{stat.label}</div>
             </div>
           ))}
         </section>
@@ -156,8 +157,8 @@ const AboutPage: React.FC = () => {
         {/* Architecture Pillars */}
         <section className="mt-16">
           <div className="text-center mb-10">
-            <h2 className="text-2xl sm:text-3xl font-bold text-white">Engineering Philosophy</h2>
-            <p className="text-sm sm:text-base text-gray-400 mt-2">
+            <h2 className="text-3xl sm:text-4xl font-bold text-white">Engineering Philosophy</h2>
+            <p className="text-base sm:text-lg text-gray-300 mt-2">
               Every component of SyncStream is built around real-time responsiveness and verifiable security.
             </p>
           </div>
@@ -170,8 +171,8 @@ const AboutPage: React.FC = () => {
                 <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center mb-5">
                   {pillar.icon}
                 </div>
-                <h3 className="text-xl font-bold text-white mb-2.5">{pillar.title}</h3>
-                <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">{pillar.description}</p>
+                <h3 className="text-2xl font-bold text-white mb-2.5">{pillar.title}</h3>
+                <p className="text-base text-[#cbd5e1] leading-relaxed">{pillar.description}</p>
               </div>
             ))}
           </div>
@@ -181,22 +182,22 @@ const AboutPage: React.FC = () => {
         <section className="mt-16 grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="p-8 rounded-2xl bg-[#0f111a]/80 border border-white/10 text-left space-y-4">
             <h2 className="text-2xl font-bold text-white">Creator &amp; Community</h2>
-            <p className="text-sm sm:text-base text-gray-300 leading-relaxed">
+            <p className="text-base text-gray-200 leading-relaxed">
               SyncStream is engineered and maintained by <strong>Ashish Ranjan Singh</strong> in India as a full-stack
               production blueprint for distributed real-time workspaces. Contributions, issues, and feature pull requests are always welcome on GitHub.
             </p>
-            <div className="pt-2 flex flex-wrap gap-3 text-sm">
+            <div className="pt-2 flex flex-wrap gap-3 text-base">
               <a
                 href="https://github.com/ASHISH-7142023/SyncStream"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-colors"
+                className="px-4 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-colors"
               >
                 View Repository →
               </a>
               <a
                 href="mailto:help@syncstream.dev"
-                className="px-4 py-2 rounded-lg bg-[#7C3AED]/15 hover:bg-[#7C3AED]/25 border border-[#7C3AED]/30 text-[#c4b5fd] transition-colors"
+                className="px-4 py-2.5 rounded-lg bg-[#7C3AED]/15 hover:bg-[#7C3AED]/25 border border-[#7C3AED]/30 text-[#c4b5fd] transition-colors"
               >
                 help@syncstream.dev
               </a>
@@ -211,8 +212,8 @@ const AboutPage: React.FC = () => {
                   key={item.label}
                   className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pb-2.5 border-b border-white/5 last:border-none"
                 >
-                  <span className="text-xs uppercase tracking-wider font-semibold text-[#a78bfa]">{item.label}</span>
-                  <span className="text-sm text-gray-200">{item.value}</span>
+                  <span className="text-sm uppercase tracking-wider font-semibold text-[#a78bfa]">{item.label}</span>
+                  <span className="text-base text-gray-200">{item.value}</span>
                 </div>
               ))}
             </div>
@@ -220,10 +221,7 @@ const AboutPage: React.FC = () => {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="relative z-10 border-t border-white/5 py-10 text-center text-[#64748B] text-sm">
-        <p>© {new Date().getFullYear()} SyncStream. Built with Java, React, WebRTC &amp; Redis.</p>
-      </footer>
+      <SiteFooter />
     </div>
   );
 };
