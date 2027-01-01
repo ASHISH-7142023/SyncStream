@@ -382,9 +382,9 @@ const DashboardPage: React.FC = () => {
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <i className="fa-solid fa-magnifying-glass text-text-muted group-hover:text-accent-purple transition-colors"></i>
               </div>
-              <div className="w-full bg-bg-sidebar border border-gray-800 text-sm rounded-lg pl-10 pr-12 py-2 text-text-muted group-hover:border-accent-purple/50 transition-all flex items-center justify-between">
+              <div className="w-full bg-bg-sidebar border border-gray-800 text-base rounded-lg pl-10 pr-12 py-2 text-text-muted group-hover:border-accent-purple/50 transition-all flex items-center justify-between">
                 <span>Search across rooms and messages...</span>
-                <div className="flex items-center gap-1 text-[10px] font-mono text-text-muted bg-bg-card border border-gray-700 px-1.5 py-0.5 rounded">
+                <div className="flex items-center gap-1 text-xs font-mono text-text-muted bg-bg-card border border-gray-700 px-1.5 py-0.5 rounded">
                   <span>⌘</span><span>K</span>
                 </div>
               </div>
@@ -449,12 +449,12 @@ const DashboardPage: React.FC = () => {
             {/* Welcome Row */}
             <div className="flex items-end justify-between gap-4 animate-fade-in-up">
               <div>
-                <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">Welcome back, {user ? user.username : 'Alex'}! <span className="text-2xl animate-waving-hand origin-bottom-right">👋</span></h1>
-                <p className="text-text-muted text-sm">Here's what's happening in your workspace today.</p>
+                <h1 className="text-3xl sm:text-4xl font-bold mb-2 flex items-center gap-2">Welcome back, {user ? user.username : 'Alex'}! <span className="text-3xl animate-waving-hand origin-bottom-right">👋</span></h1>
+                <p className="text-text-muted text-base">Here's what's happening in your workspace today.</p>
               </div>
               <button 
                 onClick={onOpenCreateModal}
-                className="px-4 py-2.5 bg-accent-purpleLight hover:bg-accent-purple text-white rounded-lg text-sm font-medium transition-all flex items-center gap-2 shadow-lg shadow-accent-purple/20 shrink-0 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
+                className="px-4 py-2.5 bg-accent-purpleLight hover:bg-accent-purple text-white rounded-lg text-base font-medium transition-all flex items-center gap-2 shadow-lg shadow-accent-purple/20 shrink-0 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
               >
                 <i className="fa-solid fa-plus text-xs"></i> Create Room
               </button>
@@ -468,9 +468,9 @@ const DashboardPage: React.FC = () => {
                     {stat.icon}
                   </div>
                   <div>
-                    <p className="text-sm text-text-muted mb-1">{stat.title}</p>
+                    <p className="text-base text-text-muted mb-1">{stat.title}</p>
                     <h3 className="text-2xl font-bold mb-1">{stat.value}</h3>
-                    <p className="text-xs text-accent-green font-medium flex items-center gap-1">
+                    <p className="text-sm text-accent-green font-medium flex items-center gap-1">
                       {stat.subtext}
                     </p>
                   </div>

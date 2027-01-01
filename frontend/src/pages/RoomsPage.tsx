@@ -96,7 +96,7 @@ const RoomsPage: React.FC = () => {
         ${showMobileSidebar ? 'translate-x-0' : '-translate-x-full'}
       `}>
         <div className="h-16 flex items-center justify-between px-4 shrink-0 border-b border-[#28292d]">
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/dashboard')}>
+          <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => navigate('/dashboard')}>
             <img src="/chat.png" alt="Logo" className="w-8 h-8 object-contain" />
             <img src="/name.png" alt="SyncStream" className="h-7 w-32 object-contain shrink-0" />
           </div>
@@ -232,7 +232,7 @@ const RoomsPage: React.FC = () => {
               <input 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#18191c] border border-[#28292d] text-bright rounded-xl pl-10 pr-12 py-2 focus:ring-1 focus:ring-brand focus:border-brand focus:bg-surface transition-all placeholder:text-surface-400 text-sm h-10" 
+                className="w-full bg-[#18191c] border border-[#28292d] text-bright rounded-xl pl-10 pr-12 py-2 focus:ring-1 focus:ring-brand focus:border-brand focus:bg-surface transition-all placeholder:text-surface-400 text-base h-10" 
                 placeholder="Search rooms, messages, or users..." 
                 type="text"
               />
@@ -253,7 +253,7 @@ const RoomsPage: React.FC = () => {
             >
               <svg fill="none" height="20" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path></svg>
             </button>
-            <button onClick={onOpenCreateModal} className="bg-[#6366f1] hover:bg-[#4f46e5] text-white font-medium py-2 px-4 rounded-xl flex items-center gap-2 transition-colors shadow-sm text-sm h-10">
+            <button onClick={onOpenCreateModal} className="bg-[#6366f1] hover:bg-[#4f46e5] text-white font-medium py-2 px-4 rounded-xl flex items-center gap-2 transition-colors shadow-sm text-base h-10">
               <svg fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="16" xmlns="http://www.w3.org/2000/svg"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
               Create Room
             </button>

@@ -68,12 +68,12 @@ const InvitePage: React.FC = () => {
           <div className="w-12 h-12 mx-auto rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400">
             <i className="fa-solid fa-link-slash text-lg"></i>
           </div>
-          <h2 className="text-lg font-bold">Invite Unavailable</h2>
-          <p className="text-sm text-gray-400">{errorMsg}</p>
+          <h2 className="text-xl font-bold">Invite Unavailable</h2>
+          <p className="text-base text-gray-300">{errorMsg}</p>
           <button
             type="button"
             onClick={() => navigate('/rooms', { replace: true })}
-            className="px-4 py-2 rounded-xl bg-[#8b5cf6] hover:bg-[#7c3aed] text-sm font-semibold text-white transition-colors cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-[#8b5cf6] hover:bg-[#7c3aed] text-base font-semibold text-white transition-colors cursor-pointer"
           >
             Browse Rooms
           </button>
@@ -86,7 +86,7 @@ const InvitePage: React.FC = () => {
     <div className="h-full flex items-center justify-center bg-[#0f111a] text-white">
       <div className="space-y-4 text-center">
         <div className="w-10 h-10 border-4 border-[#7c3aed] border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-sm text-[#94a3b8]">Joining room via invite...</p>
+        <p className="text-base text-[#cbd5e1]">Joining room via invite...</p>
       </div>
     </div>
   );

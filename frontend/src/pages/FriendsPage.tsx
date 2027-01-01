@@ -150,7 +150,7 @@ const FriendsPage: React.FC = () => {
       `}>
         <div className="h-16 flex items-center justify-between px-4 shrink-0 border-b border-gray-800">
           <div className="flex items-center gap-2 text-xl font-bold tracking-tight text-white cursor-pointer" onClick={() => navigate('/dashboard')}>
-            <img src="/friends_logo.png" alt="Logo" className="w-10 h-10 object-contain" />
+            <img src="/friends_logo.png" alt="Logo" className="w-9 h-9 object-contain" />
             <img src="/name.png" alt="SyncStream" className="h-7 w-32 object-contain shrink-0" />
           </div>
           <button 
@@ -270,7 +270,7 @@ const FriendsPage: React.FC = () => {
             >
               <i className="fa-solid fa-bars text-lg"></i>
             </button>
-            <h1 className="text-lg font-bold">Friends & Direct Messages</h1>
+            <h1 className="text-xl font-bold">Friends & Direct Messages</h1>
           </div>
         </header>
 

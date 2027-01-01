@@ -307,8 +307,8 @@ const ProfilePage: React.FC = () => {
         md:relative md:translate-x-0 md:flex md:z-0
         ${showMobileSidebar ? 'translate-x-0' : '-translate-x-full'}
       `}>
-        <div className="h-16 flex items-center justify-between px-6 border-b border-obsidian-700">
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/dashboard')}>
+        <div className="h-16 flex items-center justify-between px-4 border-b border-obsidian-700">
+          <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => navigate('/dashboard')}>
             <img src="/person_logo.png" alt="Logo" className="w-8 h-8 object-contain" />
             <img src="/name.png" alt="SyncStream" className="h-7 w-32 object-contain shrink-0" />
           </div>
