@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
+import CursorGrid from '../components/ui/CursorGrid';
 import SiteFooter from '../components/ui/SiteFooter';
 
 const architecturePillars = [
@@ -55,10 +56,24 @@ const techStack = [
  */
 const AboutPage: React.FC = () => {
   return (
-    <div className="min-h-screen bg-[#050614] text-white selection:bg-[#7C3AED]/30 relative overflow-hidden flex flex-col">
-      {/* Background Effects */}
-      <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] rounded-full bg-[#7C3AED]/20 blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] rounded-full bg-blue-900/10 blur-[150px] pointer-events-none" />
+    <div className="min-h-screen bg-[#050614] text-white selection:bg-[#7C3AED]/30 relative isolate overflow-x-clip flex flex-col">
+      {/* Full-page interactive CursorGrid background */}
+      <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
+        <CursorGrid
+          cellSize={60}
+          color="#6b00d3"
+          gridColor="#a78bfa"
+          highlight="area"
+          gridStyle="lines"
+          radius={140}
+          holdTime={400}
+          fadeDuration={800}
+          fillOpacity={0.06}
+          gridOpacity={0.08}
+          spotlight={0.6}
+          clickPulse
+        />
+      </div>
 
       {/* Header */}
       <header className="relative z-10 w-full max-w-[1440px] mx-auto px-6 py-4 flex items-center justify-between border-b border-white/5">

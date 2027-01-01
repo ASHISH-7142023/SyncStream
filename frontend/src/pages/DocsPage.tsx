@@ -14,6 +14,7 @@ import {
   Settings,
 } from 'lucide-react';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
+import CursorGrid from '../components/ui/CursorGrid';
 import SiteFooter from '../components/ui/SiteFooter';
 
 interface DocSection {
@@ -79,7 +80,25 @@ const DocsPage: React.FC = () => {
   }, [query]);
 
   return (
-    <div className="min-h-screen bg-[#050614] text-[#F3F4F6] flex flex-col font-sans antialiased relative">
+    <div className="min-h-screen bg-[#050614] text-[#F3F4F6] flex flex-col font-sans antialiased relative isolate overflow-x-clip">
+      {/* Full-page interactive CursorGrid background */}
+      <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
+        <CursorGrid
+          cellSize={60}
+          color="#6b00d3"
+          gridColor="#a78bfa"
+          highlight="area"
+          gridStyle="lines"
+          radius={140}
+          holdTime={400}
+          fadeDuration={800}
+          fillOpacity={0.06}
+          gridOpacity={0.08}
+          spotlight={0.6}
+          clickPulse
+        />
+      </div>
+
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-white/5 bg-[#050614]/85 backdrop-blur-md">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
@@ -117,7 +136,7 @@ const DocsPage: React.FC = () => {
       </header>
 
       {/* Main Content Layout */}
-      <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-10">
+      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-10">
         {/* Sidebar Navigation */}
         <aside className="lg:col-span-3">
           <div className="lg:sticky lg:top-28 space-y-6 bg-[#0f111a]/80 border border-white/10 rounded-2xl p-5">
