@@ -9,6 +9,13 @@ import OAuthConnectModal from '../components/modals/OAuthConnectModal';
 import { useToast } from '../context/ToastContext';
 
 import { getAvatarsForGender } from '../utils/avatarHelper';
+import {
+  AVATAR_ACCENT_COLORS,
+  formatPortraitAvatar,
+  PORTRAIT_PRESETS,
+} from '../utils/portraitAvatars';
+import UserAvatar from '../components/ui/UserAvatar';
+import AvatarPickerModal from '../components/modals/AvatarPickerModal';
 import { useHealthCheck } from '../hooks/useHealthCheck';
 
 /**
@@ -32,6 +39,10 @@ const RegisterPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [gender, setGender] = useState('male');
+  const [selectedAvatar, setSelectedAvatar] = useState(() =>
+    formatPortraitAvatar(PORTRAIT_PRESETS[0].id, AVATAR_ACCENT_COLORS[2].hex)
+  );
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [oauthModal, setOauthModal] = useState<{ isOpen: boolean; provider: 'Google' | 'GitHub' }>({ isOpen: false, provider: 'Google' });
   const { addToast } = useToast();
 
@@ -70,9 +81,9 @@ const RegisterPage: React.FC = () => {
     setSubmitting(true);
     try {
       const avatars = getAvatarsForGender(gender);
-      const defaultAvatar = avatars[Math.floor(Math.random() * avatars.length)].emoji;
+      const chosenAvatar = selectedAvatar || avatars[Math.floor(Math.random() * avatars.length)].emoji;
       
-      await register(username, email, displayName, password, gender, defaultAvatar);
+      await register(username, email, displayName, password, gender, chosenAvatar);
       const isInviteRedirect = redirectTarget?.pathname?.startsWith('/invite/');
       const nextUrl = isInviteRedirect && redirectTarget
         ? `${redirectTarget.pathname}${redirectTarget.search || ''}`
@@ -484,19 +495,38 @@ const RegisterPage: React.FC = () => {
               )}
             </div>
 
-            {/* Gender selection for funny avatars */}
-            <div>
-              <label className="block text-sm font-semibold text-[#cbd5e1] tracking-wide mb-1.5" htmlFor="gender">Gender <span className="text-[#a78bfa] font-normal">(Funny Avatar Assignment)</span></label>
-              <select 
-                id="gender" 
-                value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="w-full bg-[#1b2336] border border-white/10 rounded-xl py-2.5 px-4 text-base focus:ring-2 focus:ring-[#6d28d9] focus:border-transparent text-white outline-none cursor-pointer"
-              >
-                <option value="male">Male ♂</option>
-                <option value="female">Female ♀</option>
-                <option value="other">Secret Agent 🕶️ / Other</option>
-              </select>
+            {/* Avatar style + Gender selection */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div>
+                <label className="block text-sm font-semibold text-[#cbd5e1] tracking-wide mb-1.5" htmlFor="gender">Style Category</label>
+                <select 
+                  id="gender" 
+                  value={gender}
+                  onChange={(e) => {
+                    const nextGender = e.target.value;
+                    setGender(nextGender);
+                    const pool = getAvatarsForGender(nextGender);
+                    if (pool.length > 0) {
+                      setSelectedAvatar(pool[Math.floor(Math.random() * pool.length)].emoji);
+                    }
+                  }}
+                  className="w-full bg-[#1b2336] border border-white/10 rounded-xl py-2.5 px-3 text-base focus:ring-2 focus:ring-[#6d28d9] focus:border-transparent text-white outline-none cursor-pointer"
+                >
+                  <option value="male">Male ♂</option>
+                  <option value="female">Female ♀</option>
+                  <option value="other">Other / Sci-Fi</option>
+                </select>
+              </div>
+              <div className="flex items-center justify-between gap-2 bg-[#1b2336] border border-white/10 rounded-xl px-3 py-1.5">
+                <UserAvatar username={username || displayName || 'NewUser'} avatar={selectedAvatar} className="w-9 h-9" />
+                <button
+                  type="button"
+                  onClick={() => setShowAvatarPicker(true)}
+                  className="flex-1 text-right text-sm font-semibold text-[#a78bfa] hover:text-white transition-colors cursor-pointer"
+                >
+                  Pick Avatar (50+) →
+                </button>
+              </div>
             </div>
 
             {/* Terms Checkbox */}
@@ -534,6 +564,15 @@ const RegisterPage: React.FC = () => {
         isOpen={oauthModal.isOpen} 
         onClose={() => setOauthModal(prev => ({ ...prev, isOpen: false }))} 
         provider={oauthModal.provider} 
+      />
+
+      <AvatarPickerModal
+        isOpen={showAvatarPicker}
+        onClose={() => setShowAvatarPicker(false)}
+        currentAvatar={selectedAvatar}
+        username={username || displayName || 'NewUser'}
+        allowDisplayNameEdit={false}
+        onSave={(newAvatar) => setSelectedAvatar(newAvatar)}
       />
     </div>
   );

@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Modal from '../ui/Modal';
 import api from '../../services/api';
-import { fileService } from '../../services/fileService';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import RoomIcon from '../ui/RoomIcon';
+import UserAvatar from '../ui/UserAvatar';
 
 interface Webhook {
   id: string;
@@ -343,14 +343,10 @@ const RoomDetailsModal: React.FC<RoomDetailsModalProps> = ({ isOpen, onClose, ro
                   return (
                     <div key={m.id} className="flex items-center justify-between bg-[#1f2233]/50 border border-white/5 p-3 rounded-lg">
                       <div className="flex items-center gap-3">
-                        <img
-                          src={
-                            m.avatar && (m.avatar.startsWith('http') || m.avatar.startsWith('/'))
-                              ? fileService.resolveAvatarUrl(m.avatar)
-                              : `https://ui-avatars.com/api/?name=${encodeURIComponent(m.username)}`
-                          }
-                          alt={m.username}
-                          className="w-8 h-8 rounded-full object-cover"
+                        <UserAvatar
+                          username={m.username}
+                          avatar={m.avatar}
+                          className="w-8 h-8"
                         />
                         <div className="flex flex-col">
                           <span className="text-white text-sm font-medium flex items-center gap-2">

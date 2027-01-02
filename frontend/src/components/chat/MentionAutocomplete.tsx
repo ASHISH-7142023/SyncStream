@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { getAvatarForUser } from '../../utils/avatarHelper';
+import UserAvatar from '../ui/UserAvatar';
 
 interface Member {
   id: string;
@@ -95,9 +95,12 @@ const MentionAutocomplete: React.FC<MentionAutocompleteProps> = ({ input, member
               idx === selectedIndex ? 'bg-[#7c3aed]/20 text-white' : 'text-gray-300 hover:bg-white/5'
             }`}
           >
-            <div className="w-6 h-6 rounded-full bg-[#151724] flex items-center justify-center text-[10px] font-bold border border-white/10 shrink-0">
-              {getAvatarForUser(member.username, presenceUsers)}
-            </div>
+            <UserAvatar
+              username={member.username}
+              avatar={member.avatar}
+              presenceUsers={presenceUsers}
+              className="w-6 h-6 border border-white/10"
+            />
             <span className="font-medium text-sm truncate">{member.username}</span>
           </div>
         ))}

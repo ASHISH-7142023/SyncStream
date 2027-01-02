@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, X, MessageSquare, Hash, User as UserIcon } from 'lucide-react';
 import api from '../../services/api';
-import { getAvatarForUser } from '../../utils/avatarHelper';
+import UserAvatar from '../ui/UserAvatar';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -105,9 +105,11 @@ const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, onClose }
                   }}
                   className="w-full text-left p-3 hover:bg-white/5 rounded-lg transition-colors flex items-start gap-3 group"
                 >
-                  <div className="w-8 h-8 rounded-full bg-[#151724] border border-white/10 shrink-0 flex items-center justify-center text-xs overflow-hidden">
-                    {getAvatarForUser(msg.senderName)}
-                  </div>
+                  <UserAvatar
+                    username={msg.senderName}
+                    avatar={msg.senderAvatar}
+                    className="w-8 h-8 border border-white/10"
+                  />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline gap-2 mb-1">
                       <span className="font-semibold text-white text-sm">{msg.senderName}</span>

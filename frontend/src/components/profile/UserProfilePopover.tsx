@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import ClickAwayListener from 'react-click-away-listener';
 import api from '../../services/api';
-import { fileService } from '../../services/fileService';
 import { useSocket } from '../../context/SocketContext';
 import { useToast } from '../../context/ToastContext';
+import UserAvatar from '../ui/UserAvatar';
 
 interface UserProfile {
   id: string;
@@ -22,10 +22,6 @@ interface UserProfilePopoverProps {
   onClose: () => void;
   position: { x: number; y: number };
 }
-
-const getAvatarInitial = (username: string) => {
-  return username ? username.charAt(0).toUpperCase() : '?';
-};
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -96,13 +92,11 @@ const UserProfilePopover: React.FC<UserProfilePopoverProps> = ({ username, onClo
           {/* Avatar Area */}
           <div className="absolute -top-10 left-4">
             <div className="relative">
-              <div className="w-20 h-20 rounded-full border-[6px] border-[#151723] bg-[#2a2d3e] flex items-center justify-center overflow-hidden">
-                {profile?.avatar && (profile.avatar.startsWith('http') || profile.avatar.startsWith('/')) ? (
-                  <img src={fileService.resolveAvatarUrl(profile.avatar)} alt={username} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-3xl font-semibold text-white">{profile?.avatar || getAvatarInitial(username)}</span>
-                )}
-              </div>
+              <UserAvatar
+                username={username}
+                avatar={profile?.avatar}
+                className="w-20 h-20 border-[6px] border-[#151723] bg-[#2a2d3e]"
+              />
               {/* Status Indicator */}
               <div className="absolute bottom-1 right-1 w-5 h-5 rounded-full border-[4px] border-[#151723] bg-[#151723] flex items-center justify-center">
                 <div className={`w-3 h-3 rounded-full ${getStatusColor(status)}`} />

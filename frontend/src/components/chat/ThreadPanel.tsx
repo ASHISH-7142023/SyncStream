@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
-import { getAvatarForUser } from '../../utils/avatarHelper';
+import UserAvatar from '../ui/UserAvatar';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock';
@@ -123,9 +123,12 @@ const ThreadPanel: React.FC<ThreadPanelProps> = ({ roomId, parentMessage, onClos
       <div className="flex-1 overflow-y-auto p-4 scrollbar-thin">
         {/* Parent Message */}
         <div className="flex gap-3 mb-6 pb-6 border-b border-white/5">
-          <div className="w-8 h-8 rounded-full bg-[#8b5cf6]/20 flex items-center justify-center text-sm shrink-0 select-none">
-            {getAvatarForUser(parentMessage.senderName || 'US', presenceUsers)}
-          </div>
+          <UserAvatar
+            username={parentMessage.senderName || 'US'}
+            avatar={parentMessage.senderAvatar}
+            presenceUsers={presenceUsers}
+            className="w-8 h-8"
+          />
           <div>
             <div className="flex items-baseline gap-2 mb-1">
               <span className="font-semibold text-white text-sm">{parentMessage.senderName}</span>
@@ -151,9 +154,12 @@ const ThreadPanel: React.FC<ThreadPanelProps> = ({ roomId, parentMessage, onClos
           ) : (
             allReplies.map((reply, idx) => (
               <div key={idx} className="flex gap-3">
-                <div className="w-8 h-8 rounded-full bg-[#8b5cf6]/20 flex items-center justify-center text-sm shrink-0 select-none">
-                  {getAvatarForUser(reply.senderName || 'US', presenceUsers)}
-                </div>
+                <UserAvatar
+                  username={reply.senderName || 'US'}
+                  avatar={reply.senderAvatar}
+                  presenceUsers={presenceUsers}
+                  className="w-8 h-8"
+                />
                 <div>
                   <div className="flex items-baseline gap-2 mb-1">
                     <span className="font-semibold text-white text-sm">{reply.senderName}</span>

@@ -2,7 +2,7 @@ import React from 'react';
 import { Volume2, MicOff, VolumeX, Hash } from 'lucide-react';
 import { useVoiceLounge } from '../../context/VoiceLoungeContext';
 import { useAuth } from '../../context/AuthContext';
-import { getAvatarForUser } from '../../utils/avatarHelper';
+import UserAvatar from '../ui/UserAvatar';
 
 interface VoiceLoungeRoom {
   id: string;
@@ -110,28 +110,23 @@ export const VoiceLoungeSidebarSection: React.FC<VoiceLoungeSidebarSectionProps>
                 {participants.length > 0 && (
                   <ul className="mt-1 ml-5 pl-2.5 border-l border-white/10 space-y-1">
                     {participants.map((p) => {
-                      const avatarDisplay = p.avatar || getAvatarForUser(p.username, presenceUsers);
                       const isMe = p.userId === user?.id;
-                      const isAvatarImage = avatarDisplay.startsWith('http') || avatarDisplay.startsWith('/');
                       return (
                         <li
                           key={p.userId}
                           className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-sm text-gray-200 bg-black/15"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <div
-                              className={`w-6 h-6 rounded-full flex items-center justify-center text-sm shrink-0 overflow-hidden bg-[#8b5cf6]/20 transition-all ${
+                            <UserAvatar
+                              username={p.username}
+                              avatar={p.avatar}
+                              presenceUsers={presenceUsers}
+                              className={`w-6 h-6 transition-all ${
                                 p.speaking && !p.muted && !p.deafened
                                   ? 'ring-2 ring-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
                                   : ''
                               }`}
-                            >
-                              {isAvatarImage ? (
-                                <img src={avatarDisplay} alt={p.username} className="w-full h-full object-cover" />
-                              ) : (
-                                avatarDisplay
-                              )}
-                            </div>
+                            />
                             <span className={`truncate ${isMe ? 'text-white font-semibold' : ''}`}>
                               {p.username}
                             </span>

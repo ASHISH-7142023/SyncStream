@@ -3,7 +3,7 @@ import { useParams, useNavigate, useOutletContext } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-import { getAvatarForUser } from '../utils/avatarHelper';
+import UserAvatar from '../components/ui/UserAvatar';
 import { ThreadPanel } from '../components/chat/ThreadPanel';
 import { VideoGrid } from '../components/chat/VideoGrid';
 import { useWebRTC } from '../context/WebRTCContext';
@@ -83,6 +83,7 @@ const VanishTimer: React.FC<{
 interface Member {
   id: string;
   username: string;
+  avatar?: string;
   role?: string;
   status?: 'ONLINE' | 'AWAY' | 'OFFLINE' | 'DO_NOT_DISTURB';
 }
@@ -1035,9 +1036,12 @@ const RoomChatPage: React.FC = () => {
       <li key={m.id} className={`flex items-center justify-between group cursor-pointer ${isOffline ? 'opacity-50' : ''}`}>
         <div className="flex items-center gap-3">
           <div className="relative cursor-pointer" onClick={(e) => handleAvatarClick(m.username, e)}>
-            <div className={`w-8 h-8 rounded-full bg-[#3b4155]/20 flex items-center justify-center text-lg select-none shrink-0 aspect-square ${isOffline ? 'grayscale' : ''}`}>
-              {getAvatarForUser(m.username, presenceUsers)}
-            </div>
+            <UserAvatar
+              username={m.username}
+              avatar={m.avatar}
+              presenceUsers={presenceUsers}
+              className={`w-8 h-8 ${isOffline ? 'grayscale' : ''}`}
+            />
             <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 ${statusColorClass} border-2 border-[#151723] rounded-full`}></span>
           </div>
           <div>
@@ -1205,13 +1209,12 @@ const RoomChatPage: React.FC = () => {
                     >
                       <div className="flex items-center gap-2 truncate">
                         {r.isDirectMessage ? (
-                          r.otherUserAvatar && (r.otherUserAvatar.startsWith('http') || r.otherUserAvatar.startsWith('/')) ? (
-                            <img src={fileService.resolveAvatarUrl(r.otherUserAvatar)} alt="Avatar" className="w-5 h-5 rounded-full object-cover shrink-0" />
-                          ) : (
-                            <div className="w-5 h-5 rounded-full bg-[#8b5cf6]/20 flex items-center justify-center text-[10px] text-[#8b5cf6] shrink-0 font-bold">
-                              {r.otherUserAvatar || (r.otherUsername ? r.otherUsername.slice(0, 1).toUpperCase() : r.name.replace('DM-', '').slice(0,2).toUpperCase())}
-                            </div>
-                          )
+                          <UserAvatar
+                            username={r.otherUsername || 'DM Chat'}
+                            avatar={r.otherUserAvatar}
+                            presenceUsers={presenceUsers}
+                            className="w-5 h-5"
+                          />
                         ) : (
                           <RoomIcon
                             roomName={r.name}
@@ -1246,9 +1249,12 @@ const RoomChatPage: React.FC = () => {
         <div className="p-4 border-t border-obsidian-700 mt-auto flex items-center justify-between cursor-pointer hover:bg-obsidian-700 transition-colors" onClick={() => navigate('/profile')}>
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="w-10 h-10 rounded-full border border-obsidian-600 bg-obsidian-750 flex items-center justify-center text-xl select-none shrink-0 aspect-square">
-                {getAvatarForUser(user ? user.username : 'User', presenceUsers)}
-              </div>
+              <UserAvatar
+                username={user ? user.username : 'User'}
+                avatar={user?.avatar}
+                presenceUsers={presenceUsers}
+                className="w-10 h-10 border border-obsidian-600 bg-obsidian-750"
+              />
               <div className="absolute bottom-0 right-0 flex h-3 w-3">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500 border-2 border-obsidian-900"></span>
@@ -1345,11 +1351,12 @@ const RoomChatPage: React.FC = () => {
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
                 {room?.isDirectMessage ? (
-                  room?.otherUserAvatar && (room.otherUserAvatar.startsWith('http') || room.otherUserAvatar.startsWith('/')) ? (
-                    <img src={fileService.resolveAvatarUrl(room.otherUserAvatar)} alt="Avatar" className="w-6 h-6 rounded-full object-cover" />
-                  ) : (
-                    <span className="text-xl text-text-muted">{room?.otherUserAvatar || '@'}</span>
-                  )
+                  <UserAvatar
+                    username={room.otherUsername || 'DM'}
+                    avatar={room.otherUserAvatar}
+                    presenceUsers={presenceUsers}
+                    className="w-6 h-6"
+                  />
                 ) : (
                   <RoomIcon
                     roomName={room?.name}
@@ -1386,8 +1393,13 @@ const RoomChatPage: React.FC = () => {
           <div className="flex items-center gap-4 text-[#94a3b8]">
             <div className="flex items-center -space-x-2">
               {onlineMembers.slice(0, 4).map((m) => (
-                <div key={m.id} className="w-7 h-7 rounded-full border-2 border-[#0f111a] bg-[#334155] flex items-center justify-center text-sm select-none shrink-0 aspect-square" title={m.username}>
-                  {getAvatarForUser(m.username, presenceUsers)}
+                <div key={m.id} className="rounded-full border-2 border-[#0f111a]" title={m.username}>
+                  <UserAvatar
+                    username={m.username}
+                    avatar={m.avatar}
+                    presenceUsers={presenceUsers}
+                    className="w-7 h-7"
+                  />
                 </div>
               ))}
               {onlineMembers.length > 4 && (
@@ -1595,9 +1607,12 @@ const RoomChatPage: React.FC = () => {
               ) : (
                 searchResults.map((msg: any) => (
                   <div key={msg.id} className="bg-[#1f2233] p-4 rounded-xl border border-white/5 flex gap-4 text-left">
-                    <div className="w-8 h-8 rounded-full bg-[#8b5cf6]/20 flex items-center justify-center text-sm shrink-0 aspect-square">
-                      {getAvatarForUser(msg.senderName || 'US', presenceUsers)}
-                    </div>
+                    <UserAvatar
+                      username={msg.senderName || 'US'}
+                      avatar={msg.senderAvatar}
+                      presenceUsers={presenceUsers}
+                      className="w-8 h-8"
+                    />
                     <div>
                       <div className="flex items-baseline gap-2 mb-1">
                         <span className="font-semibold text-[#f8fafc] text-sm">{msg.senderName}</span>
@@ -1659,11 +1674,16 @@ const RoomChatPage: React.FC = () => {
                   </div>
                 )}
                 <div className="flex gap-4 group text-left relative">
-                  <div 
-                    className="w-10 h-10 rounded-full bg-[#8b5cf6]/20 flex items-center justify-center text-xl shrink-0 select-none mt-1 cursor-pointer aspect-square"
+                  <div
+                    className="shrink-0 mt-1 cursor-pointer"
                     onClick={(e) => handleAvatarClick(msg.senderName || msg.sender || 'Unknown', e)}
                   >
-                    {getAvatarForUser(msg.senderName || msg.sender || 'Unknown', presenceUsers)}
+                    <UserAvatar
+                      username={msg.senderName || msg.sender || 'Unknown'}
+                      avatar={msg.senderAvatar}
+                      presenceUsers={presenceUsers}
+                      className="w-10 h-10"
+                    />
                   </div>
                   <div className="flex-grow min-w-0">
                     <div className="flex items-baseline gap-2 mb-1">
@@ -2026,11 +2046,11 @@ const RoomChatPage: React.FC = () => {
                           {readers.map((r, i) => (
                             <div 
                               key={r.uId} 
-                              className="w-4 h-4 rounded-full bg-[#8b5cf6]/20 flex items-center justify-center overflow-hidden border border-[#0f111a] -ml-1.5 first:ml-0 z-[1] text-[10px]" 
+                              className="w-4 h-4 rounded-full overflow-hidden border border-[#0f111a] -ml-1.5 first:ml-0 z-[1]" 
                               style={{ zIndex: readers.length - i }}
                               title={`Read by ${r.username}`}
                             >
-                              {getAvatarForUser(r.username, presenceUsers)}
+                              <UserAvatar username={r.username} presenceUsers={presenceUsers} className="w-full h-full" />
                             </div>
                           ))}
                         </div>

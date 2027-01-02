@@ -2,11 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-import { fileService } from '../services/fileService';
-import { getAvatarForUser } from '../utils/avatarHelper';
 import { openRoomWithAutoJoin, type RoomSummary } from '../utils/roomHelper';
 import { useToast } from '../context/ToastContext';
 import RoomIcon from '../components/ui/RoomIcon';
+import UserAvatar from '../components/ui/UserAvatar';
 
 type Room = RoomSummary;
 
@@ -197,13 +196,11 @@ const FriendsPage: React.FC = () => {
                 >
                   <div className="flex items-center gap-3 truncate">
                     {r.isDirectMessage ? (
-                      r.otherUserAvatar && (r.otherUserAvatar.startsWith('http') || r.otherUserAvatar.startsWith('/')) ? (
-                        <img src={fileService.resolveAvatarUrl(r.otherUserAvatar)} alt="Avatar" className="w-5 h-5 rounded-full object-cover shrink-0" />
-                      ) : (
-                        <div className="w-5 h-5 rounded-full bg-[#8b5cf6]/20 flex items-center justify-center text-[10px] text-[#8b5cf6] shrink-0 font-bold">
-                          {r.otherUserAvatar || (r.otherUsername ? r.otherUsername.slice(0, 1).toUpperCase() : r.name.replace('DM-', '').slice(0,2).toUpperCase())}
-                        </div>
-                      )
+                      <UserAvatar
+                        username={r.otherUsername || 'DM Chat'}
+                        avatar={r.otherUserAvatar}
+                        className="w-5 h-5"
+                      />
                     ) : (
                       <RoomIcon
                         roomName={r.name}
@@ -226,9 +223,11 @@ const FriendsPage: React.FC = () => {
         <div className="p-4 border-t border-obsidian-700 mt-auto flex items-center justify-between cursor-pointer hover:bg-obsidian-700 transition-colors" onClick={() => navigate('/profile')}>
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="w-10 h-10 rounded-full border border-obsidian-600 bg-obsidian-750 flex items-center justify-center text-xl select-none">
-                {getAvatarForUser(user ? user.username : 'User')}
-              </div>
+              <UserAvatar
+                username={user ? user.username : 'User'}
+                avatar={user?.avatar}
+                className="w-10 h-10 border border-obsidian-600 bg-obsidian-750"
+              />
               <div className="absolute bottom-0 right-0 flex h-3 w-3">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500 border-2 border-obsidian-900"></span>
@@ -318,13 +317,11 @@ const FriendsPage: React.FC = () => {
                   {searchResults.map(u => (
                     <div key={u.id} className="bg-bg-card border border-gray-800 rounded-xl p-4 flex items-center justify-between hover:border-accent-purple/30 transition-colors">
                       <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-full bg-accent-purple/20 flex items-center justify-center text-2xl select-none overflow-hidden">
-                          {u.avatar && (u.avatar.startsWith('http') || u.avatar.startsWith('/')) ? (
-                            <img src={fileService.resolveAvatarUrl(u.avatar)} alt={u.username} className="w-full h-full object-cover" />
-                          ) : (
-                            u.avatar || getAvatarForUser(u.username)
-                          )}
-                        </div>
+                        <UserAvatar
+                          username={u.username}
+                          avatar={u.avatar}
+                          className="w-12 h-12"
+                        />
                         <div>
                           <h4 className="font-semibold text-lg text-white">{u.username}</h4>
                           {u.gender && <p className="text-xs text-text-muted capitalize">{u.gender}</p>}
@@ -347,9 +344,11 @@ const FriendsPage: React.FC = () => {
                 {pendingRequests.map(f => (
                   <div key={f.id} className="bg-bg-card border border-gray-800 rounded-xl p-4 flex items-center justify-between hover:border-accent-purple/30 transition-colors">
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-full bg-accent-purple/20 flex items-center justify-center text-2xl select-none">
-                        {getAvatarForUser(f.user.username)}
-                      </div>
+                      <UserAvatar
+                        username={f.user.username}
+                        avatar={f.user.avatar}
+                        className="w-12 h-12"
+                      />
                       <div>
                         <h4 className="font-semibold text-lg text-white">{f.user.username}</h4>
                         <p className="text-xs text-text-muted">Sent you a friend request</p>
@@ -379,8 +378,12 @@ const FriendsPage: React.FC = () => {
                 {friends.map(f => (
                   <div key={f.id} className="bg-bg-card border border-gray-800 rounded-xl p-4 flex items-center justify-between hover:border-accent-purple/30 transition-colors">
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-full bg-accent-purple/20 flex items-center justify-center text-2xl select-none relative">
-                        {getAvatarForUser(f.user.username)}
+                      <div className="relative">
+                        <UserAvatar
+                          username={f.user.username}
+                          avatar={f.user.avatar}
+                          className="w-12 h-12"
+                        />
                         <div className="absolute bottom-0 right-0 flex h-3 w-3">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-green opacity-75"></span>
                           <span className="relative inline-flex rounded-full h-3 w-3 bg-accent-green border-2 border-bg-card"></span>

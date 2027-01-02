@@ -3,10 +3,9 @@ import { useOutletContext, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import api from '../services/api';
-import { fileService } from '../services/fileService';
 import SyncStreamLogo from '../components/ui/SyncStreamLogo';
 import RoomIcon from '../components/ui/RoomIcon';
-import { getAvatarForUser } from '../utils/avatarHelper';
+import UserAvatar from '../components/ui/UserAvatar';
 import { useToast } from '../context/ToastContext';
 import { useNotification } from '../context/NotificationContext';
 import { GlobalSearchModal } from '../components/modals/GlobalSearchModal';
@@ -280,13 +279,12 @@ const DashboardPage: React.FC = () => {
                   className="w-full flex items-center justify-between px-3 py-2 text-gray-200 hover:text-white hover:bg-bg-hover rounded-lg transition-colors group text-left"
                 >
                   <div className="flex items-center gap-3 truncate">
-                    <div className="w-5 h-5 rounded-full bg-accent-purple/20 flex items-center justify-center text-[10px] text-accent-purpleLight shrink-0 font-bold overflow-hidden">
-                      {r.otherUserAvatar && (r.otherUserAvatar.startsWith('http') || r.otherUserAvatar.startsWith('/')) ? (
-                        <img src={fileService.resolveAvatarUrl(r.otherUserAvatar)} alt={dmName} className="w-full h-full object-cover" />
-                      ) : (
-                        r.otherUserAvatar || dmName.slice(0, 2).toUpperCase()
-                      )}
-                    </div>
+                    <UserAvatar
+                      username={dmName}
+                      avatar={r.otherUserAvatar}
+                      presenceUsers={presenceUsers}
+                      className="w-5 h-5"
+                    />
                     <span className={`text-[15px] truncate ${unreadCount > 0 ? 'text-white font-semibold' : ''}`}>{dmName}</span>
                   </div>
                   {unreadCount > 0 && (
@@ -308,9 +306,12 @@ const DashboardPage: React.FC = () => {
         <div className="p-4 border-t border-obsidian-700 mt-auto flex items-center justify-between cursor-pointer hover:bg-obsidian-700 transition-colors" onClick={() => navigate('/profile')}>
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="w-10 h-10 rounded-full border border-obsidian-600 bg-obsidian-750 flex items-center justify-center text-xl select-none shrink-0 aspect-square">
-                {getAvatarForUser(user ? user.username : 'User', presenceUsers)}
-              </div>
+              <UserAvatar
+                username={user ? user.username : 'User'}
+                avatar={user?.avatar}
+                presenceUsers={presenceUsers}
+                className="w-10 h-10 border border-obsidian-600 bg-obsidian-750"
+              />
               <div className="absolute bottom-0 right-0 flex h-3 w-3">
                 <span className={`relative inline-flex rounded-full h-3 w-3 border-2 border-obsidian-900 ${
                   user && presenceUsers[user.id]?.status === 'OFFLINE' ? 'bg-status-offline' :
@@ -402,9 +403,12 @@ const DashboardPage: React.FC = () => {
             
             <div className="flex items-center gap-3 pl-4 border-l border-gray-800 cursor-pointer group" onClick={() => navigate('/profile')}>
               <div className="relative shrink-0">
-                <div className="w-10 h-10 rounded-full border border-obsidian-600 bg-obsidian-750 flex items-center justify-center text-xl select-none shrink-0 aspect-square">
-                  {getAvatarForUser(user ? user.username : 'User', presenceUsers)}
-                </div>
+                <UserAvatar
+                  username={user ? user.username : 'User'}
+                  avatar={user?.avatar}
+                  presenceUsers={presenceUsers}
+                  className="w-10 h-10 border border-obsidian-600 bg-obsidian-750"
+                />
                 <span className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-obsidian-900 ${
                   user && presenceUsers[user.id]?.status === 'OFFLINE' ? 'bg-status-offline' :
                   user && presenceUsers[user.id]?.status === 'AWAY' ? 'bg-status-away' :
@@ -619,8 +623,8 @@ const DashboardPage: React.FC = () => {
                   </div>
                   <div className="flex items-center -space-x-2">
                     {['Sarah Wilson', 'David Brown', 'Emily Davis', 'Michael Chen', 'Lisa Anderson'].map((name, i) => (
-                      <div key={i} className="w-10 h-10 rounded-full border-2 border-bg-card bg-[#252d41] flex items-center justify-center text-xl relative group cursor-pointer hover:scale-110 hover:z-30 transition-transform select-none shrink-0 aspect-square" title={name}>
-                        {getAvatarForUser(name)}
+                      <div key={i} className="w-10 h-10 rounded-full border-2 border-bg-card bg-[#252d41] flex items-center justify-center relative group cursor-pointer hover:scale-110 hover:z-30 transition-transform select-none shrink-0 aspect-square" title={name}>
+                        <UserAvatar username={name} className="w-full h-full" />
                         <div className="absolute bottom-0 right-0 flex h-2.5 w-2.5">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-green opacity-75"></span>
                           <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-accent-green border-2 border-bg-card"></span>

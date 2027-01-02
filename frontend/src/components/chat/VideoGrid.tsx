@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { getAvatarForUser } from '../../utils/avatarHelper';
+import UserAvatar from '../ui/UserAvatar';
 
 interface VideoGridProps {
   localStream: MediaStream | null;
@@ -40,9 +40,7 @@ const VideoStream: React.FC<{ stream: MediaStream; muted?: boolean; username: st
       {/* Avatar Fallback if video is disabled */}
       {!isVideoEnabled && (
         <div className="flex flex-col items-center justify-center gap-2">
-          <div className="w-16 h-16 rounded-full bg-[#8b5cf6]/20 flex items-center justify-center text-3xl">
-            {getAvatarForUser(username, presenceUsers)}
-          </div>
+          <UserAvatar username={username} presenceUsers={presenceUsers} className="w-16 h-16" />
           <span className="text-white font-medium text-sm">{username}</span>
         </div>
       )}

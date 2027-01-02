@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
-import { getAvatarForUser } from '../utils/avatarHelper';
 import { useToast } from '../context/ToastContext';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useVoiceLounge } from '../context/VoiceLoungeContext';
 import RoomIcon from '../components/ui/RoomIcon';
+import UserAvatar from '../components/ui/UserAvatar';
 import {
   formatRoomCreatedRelative,
   getRoomMemberCount,
@@ -180,9 +180,12 @@ const RoomsPage: React.FC = () => {
         <div className="p-4 border-t border-obsidian-700 mt-auto flex items-center justify-between cursor-pointer hover:bg-obsidian-700 transition-colors" onClick={() => navigate('/profile')}>
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="w-10 h-10 rounded-full border border-obsidian-600 bg-obsidian-750 flex items-center justify-center text-xl select-none shrink-0 aspect-square">
-                {getAvatarForUser(user ? user.username : 'User')}
-              </div>
+              <UserAvatar
+                username={user ? user.username : 'User'}
+                avatar={user?.avatar}
+                presenceUsers={presenceUsers}
+                className="w-10 h-10 border border-obsidian-600 bg-obsidian-750"
+              />
               <div className="absolute bottom-0 right-0 flex h-3 w-3">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500 border-2 border-obsidian-900"></span>

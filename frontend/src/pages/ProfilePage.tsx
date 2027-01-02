@@ -7,6 +7,8 @@ import api from '../services/api';
 import { fileService } from '../services/fileService';
 import { openRoomWithAutoJoin, type RoomSummary } from '../utils/roomHelper';
 import RoomIcon from '../components/ui/RoomIcon';
+import UserAvatar from '../components/ui/UserAvatar';
+import AvatarPickerModal from '../components/modals/AvatarPickerModal';
 import { AvatarCircles } from '../components/ui/avatar-circles';
 import { useNotification } from '../context/NotificationContext';
 
@@ -146,36 +148,41 @@ const ProfilePage: React.FC = () => {
 
   const [theme, setTheme] = useState(localStorage.getItem('app-theme') || 'default');
 
-  const [gender, setGender] = useState(localStorage.getItem('user-gender') || 'male');
-  const [selectedAvatar, setSelectedAvatar] = useState(localStorage.getItem('user-avatar') || '🦁');
+  const [gender, setGender] = useState(user?.gender || localStorage.getItem('user-gender') || 'male');
+  const [selectedAvatar, setSelectedAvatar] = useState(
+    user?.avatar || localStorage.getItem('user-avatar') || getAvatarForUser(user?.username || 'User')
+  );
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   const handleGenderChange = async (newGender: string) => {
     setGender(newGender);
     localStorage.setItem('user-gender', newGender);
-    const defaultAvatars: { [key: string]: string } = {
-      male: '🦁',
-      female: '🦄',
-      other: '👽'
-    };
-    const defAv = defaultAvatars[newGender] || '👽';
+    const pool = getAvatarsForGender(newGender);
+    const defAv = pool[0]?.emoji || getAvatarForUser(user?.username || 'User');
     setSelectedAvatar(defAv);
     localStorage.setItem('user-avatar', defAv);
 
     try {
-      await api.put('/api/auth/profile', { gender: newGender, avatar: defAv });
+      await updateProfile({ gender: newGender, avatar: defAv });
     } catch (e) {
       console.error('Failed to update gender on backend', e);
     }
   };
 
-  const handleAvatarChange = async (newAvatar: string) => {
+  const handleAvatarChange = async (newAvatar: string, newDisplayName?: string) => {
     setSelectedAvatar(newAvatar);
     localStorage.setItem('user-avatar', newAvatar);
 
     try {
-      await api.put('/api/auth/profile', { avatar: newAvatar });
+      await updateProfile({
+        avatar: newAvatar,
+        ...(newDisplayName ? { displayName: newDisplayName } : {}),
+      });
+      await refreshUser();
+      addToast('Profile avatar updated!', 'success');
     } catch (e) {
       console.error('Failed to update avatar on backend', e);
+      addToast('Failed to save avatar', 'error');
     }
   };
 
@@ -370,13 +377,11 @@ const ProfilePage: React.FC = () => {
         <div className="p-4 border-t border-obsidian-700 mt-auto flex items-center justify-between cursor-pointer hover:bg-obsidian-700 transition-colors" onClick={() => navigate('/profile')}>
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="w-10 h-10 rounded-full border border-obsidian-600 bg-obsidian-750 flex items-center justify-center text-xl select-none overflow-hidden">
-                {user?.avatar?.startsWith('http') || user?.avatar?.startsWith('/') ? (
-                  <img src={fileService.resolveAvatarUrl(user.avatar)} alt="Avatar" className="w-full h-full object-cover" />
-                ) : (
-                  getAvatarForUser(user ? user.username : 'Alex Johnson')
-                )}
-              </div>
+              <UserAvatar
+                username={user ? user.username : 'Alex Johnson'}
+                avatar={selectedAvatar}
+                className="w-10 h-10 border border-obsidian-600 bg-obsidian-750"
+              />
               <div className="absolute bottom-0 right-0 flex h-3 w-3">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500 border-2 border-obsidian-900"></span>
@@ -470,28 +475,42 @@ const ProfilePage: React.FC = () => {
                   {/* User Info */}
                   <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 w-full">
                     {/* Avatar */}
-                    <div className="relative flex-shrink-0">
+                    <div
+                      className="relative flex-shrink-0 group cursor-pointer"
+                      onClick={() => setShowAvatarPicker(true)}
+                      title="Change avatar & accent color"
+                    >
                       <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full p-1 bg-gradient-to-br from-purple-500 to-obsidian-800 flex items-center justify-center">
-                        <div className="w-full h-full rounded-full border-4 border-obsidian-800 bg-obsidian-750 flex items-center justify-center text-4xl sm:text-5xl select-none overflow-hidden">
-                          {selectedAvatar.startsWith('http') || selectedAvatar.startsWith('/') ? (
-                            <img src={fileService.resolveAvatarUrl(selectedAvatar)} alt="Avatar" className="w-full h-full object-cover" />
-                          ) : (
-                            selectedAvatar
-                          )}
-                        </div>
+                        <UserAvatar
+                          username={user ? user.username : 'Alex Johnson'}
+                          avatar={selectedAvatar}
+                          className="w-full h-full border-4 border-obsidian-800 bg-obsidian-750"
+                        />
+                      </div>
+                      <div className="absolute inset-1 rounded-full bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-xs font-semibold text-white gap-1">
+                        <i className="fa-solid fa-palette text-sm"></i>
+                        <span>Change</span>
                       </div>
                       <div className="absolute bottom-2 right-2 w-5 h-5 sm:w-6 sm:h-6 bg-green-500 border-4 border-obsidian-800 rounded-full"></div>
                     </div>
                     {/* Details */}
                     <div className="flex-1 text-center sm:text-left">
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-2">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 mb-2">
                         <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">{user ? user.username : 'Alex Johnson'}</h1>
-                        <button 
-                          onClick={() => setIsEditingBio(!isEditingBio)}
-                          className="inline-flex items-center justify-center gap-2 px-3 py-1.5 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 text-xs font-medium rounded-lg border border-purple-500/30 transition-colors mx-auto sm:mx-0"
-                        >
-                          <i className="fa-solid fa-pen text-[10px]"></i> Edit Profile
-                        </button>
+                        <div className="flex items-center justify-center sm:justify-start gap-2">
+                          <button 
+                            onClick={() => setShowAvatarPicker(true)}
+                            className="inline-flex items-center justify-center gap-2 px-3 py-1.5 bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-medium rounded-lg transition-colors cursor-pointer"
+                          >
+                            <i className="fa-solid fa-face-smile text-[11px]"></i> Change Avatar
+                          </button>
+                          <button 
+                            onClick={() => setIsEditingBio(!isEditingBio)}
+                            className="inline-flex items-center justify-center gap-2 px-3 py-1.5 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 text-xs font-medium rounded-lg border border-purple-500/30 transition-colors cursor-pointer"
+                          >
+                            <i className="fa-solid fa-pen text-[10px]"></i> Edit Profile
+                          </button>
+                        </div>
                       </div>
                       <div className="flex items-center justify-center sm:justify-start gap-2 text-[#94a3b8] mb-3">
                         <span className="text-sm">@{user ? user.username.toLowerCase() : 'alexjohnson'}</span>
@@ -904,24 +923,35 @@ const ProfilePage: React.FC = () => {
                             <option value="other">Secret Agent 🕶️ / Other (Aliens, Owls, Sloths)</option>
                           </select>
                         </div>
-                        <div className="space-y-2">
-                          <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Choose Avatar Character or Upload Custom</label>
-                          <div className="flex gap-2 flex-wrap mb-4">
-                            <label className="w-12 h-12 rounded-xl flex items-center justify-center text-xl transition-all border bg-obsidian-800 border-obsidian-750 hover:border-purple-500 hover:scale-105 cursor-pointer">
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Choose Character Portrait or Upload Custom</label>
+                            <button
+                              type="button"
+                              onClick={() => setShowAvatarPicker(true)}
+                              className="text-xs font-semibold text-[#a78bfa] hover:text-white transition-colors cursor-pointer"
+                            >
+                              Browse All 50+ Avatars &amp; Colors →
+                            </button>
+                          </div>
+                          <div className="flex gap-2.5 flex-wrap mb-4">
+                            <label className="w-12 h-12 rounded-full flex items-center justify-center text-xl transition-all border bg-obsidian-800 border-obsidian-750 hover:border-purple-500 hover:scale-105 cursor-pointer" title="Upload photo">
                               <input type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
                               <i className="fa-solid fa-upload text-slate-400 hover:text-purple-400"></i>
                             </label>
-                            {getAvatarsForGender(gender).map((av) => (
+                            {getAvatarsForGender(gender).slice(0, 10).map((av) => (
                               <button 
                                 key={av.emoji}
+                                type="button"
+                                title={av.title}
                                 onClick={() => handleAvatarChange(av.emoji)}
-                                className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl transition-all border ${
+                                className={`w-12 h-12 rounded-full flex items-center justify-center transition-all border p-0.5 cursor-pointer ${
                                   selectedAvatar === av.emoji 
-                                    ? 'bg-purple-600/30 border-purple-500 scale-105 shadow-md shadow-purple-500/20' 
-                                    : 'bg-obsidian-800 border-obsidian-750 hover:border-obsidian-600 hover:scale-105'
+                                    ? 'border-white scale-110 shadow-md shadow-purple-500/30' 
+                                    : 'border-white/10 hover:border-purple-400 hover:scale-105'
                                 }`}
                               >
-                                {av.emoji}
+                                <UserAvatar username={av.title} avatar={av.emoji} className="w-full h-full" />
                               </button>
                             ))}
                           </div>
@@ -1292,6 +1322,14 @@ const ProfilePage: React.FC = () => {
         </div>
       )}
 
+      <AvatarPickerModal
+        isOpen={showAvatarPicker}
+        onClose={() => setShowAvatarPicker(false)}
+        currentAvatar={selectedAvatar}
+        username={user?.username || 'SyncStream'}
+        displayName={user?.displayName || user?.username || ''}
+        onSave={handleAvatarChange}
+      />
     </div>
   );
 };

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { X, Check, User as UserIcon, Mic, MonitorPlay } from 'lucide-react';
+import { X, Check, User as UserIcon, Mic, MonitorPlay, Palette } from 'lucide-react';
+import UserAvatar from '../ui/UserAvatar';
+import AvatarPickerModal from './AvatarPickerModal';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -41,6 +43,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
   const [selectedCam, setSelectedCam] = useState(localStorage.getItem('syncstream_camId') || 'default');
   
   const [saving, setSaving] = useState(false);
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   useEffect(() => {
     if (isOpen && activeTab === 'voice') {
@@ -106,15 +109,32 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
                 <h3 className="text-lg font-bold text-white mb-4 border-b border-gray-700 pb-2">My Account</h3>
                 
                 <div>
-                  <h4 className="text-sm font-semibold text-[#a78bfa] mb-2">Avatar URL</h4>
+                  <h4 className="text-sm font-semibold text-[#a78bfa] mb-2">Profile Avatar</h4>
+                  <div className="flex items-center gap-4 p-3 rounded-xl bg-[#151724] border border-gray-700/70 mb-2">
+                    <UserAvatar
+                      username={user?.username || 'SyncStream'}
+                      avatar={avatar}
+                      className="w-12 h-12 ring-2 ring-[#7C3AED]/40"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-white truncate">Illustrated Character &amp; Accent</p>
+                      <p className="text-xs text-gray-400">Pick from 50+ portraits &amp; colors or upload a photo.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowAvatarPicker(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#7c3aed] hover:bg-[#6d28d9] text-xs font-semibold text-white transition-colors shrink-0 cursor-pointer"
+                    >
+                      <Palette size={14} /> Choose Avatar
+                    </button>
+                  </div>
                   <input 
                     type="text" 
                     value={avatar}
                     onChange={(e) => setAvatar(e.target.value)}
-                    placeholder="https://example.com/avatar.png"
-                    className="w-full bg-[#151724] border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#7c3aed]"
+                    placeholder="Or paste custom image URL (optional)"
+                    className="w-full bg-[#151724] border border-gray-700 rounded-lg px-4 py-2 text-xs text-gray-300 focus:outline-none focus:border-[#7c3aed]"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Leave empty to use automatically generated avatar.</p>
                 </div>
 
                 <div>
@@ -257,6 +277,19 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
           </div>
         </div>
       </div>
+
+      <AvatarPickerModal
+        isOpen={showAvatarPicker}
+        onClose={() => setShowAvatarPicker(false)}
+        currentAvatar={avatar}
+        username={user?.username || 'SyncStream'}
+        displayName={user?.displayName || user?.username || ''}
+        allowDisplayNameEdit={false}
+        onSave={(newAvatar) => {
+          setAvatar(newAvatar);
+          localStorage.setItem('user-avatar', newAvatar);
+        }}
+      />
     </div>
   );
 };
