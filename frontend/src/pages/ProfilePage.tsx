@@ -10,6 +10,8 @@ import RoomIcon from '../components/ui/RoomIcon';
 import UserAvatar from '../components/ui/UserAvatar';
 import AvatarPickerModal from '../components/modals/AvatarPickerModal';
 import { AvatarCircles } from '../components/ui/avatar-circles';
+import ProfileAboutCard from '../components/profile/ProfileAboutCard';
+import ProfileStatusBadgesCard from '../components/profile/ProfileStatusBadgesCard';
 import { useNotification } from '../context/NotificationContext';
 
 type Room = RoomSummary;
@@ -112,7 +114,10 @@ const ProfilePage: React.FC = () => {
     setTempTitle(user?.title || '');
     setLocation(user?.location || '');
     setTempLocation(user?.location || '');
-  }, [user?.bio, user?.title, user?.location]);
+    setStatusEmoji(user?.statusEmoji || '💭');
+    setCustomStatusText(user?.customStatusText || '');
+    setUserBadges(user?.badges || []);
+  }, [user?.bio, user?.title, user?.location, user?.statusEmoji, user?.customStatusText, user?.badges]);
 
   const joinedLabel = user?.createdAt
     ? `Joined ${new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(user.createdAt))}`
@@ -139,10 +144,39 @@ const ProfilePage: React.FC = () => {
   const handleSaveStatus = async () => {
     try {
       await updateProfile({ statusEmoji, customStatusText, badges: userBadges });
+      await refreshUser();
       setIsEditingStatus(false);
       addToast('Status and badges updated!', 'success');
     } catch {
       addToast('Failed to update status', 'error');
+    }
+  };
+
+  const handleQuickUpdateStatus = async (emoji: string, text: string) => {
+    setStatusEmoji(emoji);
+    setCustomStatusText(text);
+    try {
+      await updateProfile({ statusEmoji: emoji, customStatusText: text });
+      await refreshUser();
+      addToast(`Status updated to ${emoji} ${text}`, 'success');
+    } catch {
+      addToast('Failed to update status', 'error');
+    }
+  };
+
+  const handleToggleBadgeImmediate = async (badgeId: string) => {
+    const currentBadges = user?.badges || userBadges || [];
+    const exists = currentBadges.includes(badgeId);
+    const nextBadges = exists
+      ? currentBadges.filter((b) => b !== badgeId)
+      : [...currentBadges, badgeId];
+    setUserBadges(nextBadges);
+    try {
+      await updateProfile({ badges: nextBadges });
+      await refreshUser();
+      addToast(exists ? `Removed ${badgeId} badge` : `Equipped ${badgeId} badge!`, 'success');
+    } catch {
+      addToast('Failed to update badges', 'error');
     }
   };
 
@@ -593,183 +627,72 @@ const ProfilePage: React.FC = () => {
               {/* Tab Content Switching */}
               {activeTab === 'Overview' && (
                 <div className="animate-fade-in-up space-y-6">
-                  {/* Grid sections */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                    
-                    {/* About me */}
-                    <div className="space-y-6">
-                      <section className="glass-panel rounded-2xl p-6">
-                        <h3 className="text-base font-semibold text-white mb-4">About Me</h3>
-                        {isEditingBio ? (
-                          <div className="space-y-3">
-                            <div>
-                              <label className="text-xs font-semibold text-slate-400 mb-1 block">Title / Role</label>
-                              <input
-                                type="text"
-                                value={tempTitle}
-                                onChange={(e) => setTempTitle(e.target.value)}
-                                placeholder="e.g., Full Stack Developer"
-                                className="w-full bg-obsidian-900 border border-obsidian-750 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs font-semibold text-slate-400 mb-1 block">Location</label>
-                              <input
-                                type="text"
-                                value={tempLocation}
-                                onChange={(e) => setTempLocation(e.target.value)}
-                                placeholder="e.g., Bengaluru, India"
-                                className="w-full bg-obsidian-900 border border-obsidian-750 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs font-semibold text-slate-400 mb-1 block">About / Bio</label>
-                              <textarea 
-                                value={tempBio}
-                                onChange={(e) => setTempBio(e.target.value)}
-                                placeholder="Tell others a bit about yourself..."
-                                className="w-full bg-obsidian-900 border border-obsidian-750 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-purple-500 resize-none outline-none"
-                                rows={3}
-                              />
-                            </div>
-                            <div className="flex gap-2">
-                              <button onClick={handleSaveBio} className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded cursor-pointer transition-colors">Save</button>
-                              <button onClick={() => setIsEditingBio(false)} className="px-3 py-1.5 bg-transparent border border-obsidian-600 text-slate-300 text-xs font-semibold rounded cursor-pointer">Cancel</button>
-                            </div>
-                          </div>
-                        ) : (
-                          <>
-                            <p className="text-sm text-slate-400 leading-relaxed mb-5">{bio || 'No bio added yet. Click Edit About to customize your bio, title, and location.'}</p>
-                            <button onClick={() => setIsEditingBio(true)} className="px-4 py-2 bg-obsidian-700 hover:bg-obsidian-600 text-slate-300 text-xs font-medium rounded-lg border border-obsidian-600 transition-all hover:scale-[1.03] active:scale-[0.97] cursor-pointer">
-                              Edit About
-                            </button>
-                          </>
-                        )}
-                      </section>
+                  {/* Balanced 2-Column Featured Showcase: About Me + Status & Badges */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+                    <ProfileAboutCard
+                      userId={user?.id}
+                      title={title}
+                      location={location}
+                      bio={bio}
+                      localTimeLabel={localTimeLabel}
+                      isEditing={isEditingBio}
+                      setIsEditing={setIsEditingBio}
+                      tempTitle={tempTitle}
+                      setTempTitle={setTempTitle}
+                      tempLocation={tempLocation}
+                      setTempLocation={setTempLocation}
+                      tempBio={tempBio}
+                      setTempBio={setTempBio}
+                      onSaveBio={handleSaveBio}
+                    />
 
-                      {/* Status & Badges */}
-                      <section className="glass-panel rounded-2xl p-6">
-                        <div className="flex items-center justify-between mb-4">
-                          <h3 className="text-base font-semibold text-white">Status & Badges</h3>
-                          {!isEditingStatus && (
-                            <button onClick={() => setIsEditingStatus(true)} className="text-xs font-medium text-purple-400 hover:text-purple-300 cursor-pointer">Edit Status</button>
-                          )}
-                        </div>
-                        
-                        {isEditingStatus ? (
-                          <div className="space-y-4">
-                            <div>
-                              <label className="text-xs font-semibold text-slate-400 mb-1.5 block">Current Status</label>
-                              <div className="flex gap-2">
-                                <select 
-                                  value={statusEmoji} 
-                                  onChange={(e) => setStatusEmoji(e.target.value)}
-                                  className="bg-obsidian-900 border border-obsidian-750 text-white rounded-lg px-2 py-2 text-sm focus:outline-none focus:border-purple-500 w-16 text-center cursor-pointer"
-                                >
-                                  <option value="💭">💭</option>
-                                  <option value="🌴">🌴</option>
-                                  <option value="🤒">🤒</option>
-                                  <option value="🎧">🎧</option>
-                                  <option value="🎮">🎮</option>
-                                  <option value="🚀">🚀</option>
-                                </select>
-                                <input 
-                                  type="text"
-                                  value={customStatusText}
-                                  onChange={(e) => setCustomStatusText(e.target.value)}
-                                  placeholder="What's on your mind?"
-                                  className="flex-1 bg-obsidian-900 border border-obsidian-750 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500"
-                                />
-                              </div>
-                            </div>
-                            
-                            <div>
-                              <label className="text-xs font-semibold text-slate-400 mb-1.5 block">Equip Badges</label>
-                              <div className="flex flex-wrap gap-2">
-                                {['Developer', 'Moderator', 'VIP', 'Early Adopter', 'Bug Hunter'].map(badge => (
-                                  <label key={badge} className="flex items-center gap-2 cursor-pointer bg-obsidian-800 px-3 py-1.5 rounded-full text-xs font-medium border border-transparent hover:border-purple-500/30 transition-colors">
-                                    <input 
-                                      type="checkbox" 
-                                      checked={userBadges.includes(badge)}
-                                      onChange={(e) => {
-                                        if (e.target.checked) setUserBadges([...userBadges, badge]);
-                                        else setUserBadges(userBadges.filter(b => b !== badge));
-                                      }}
-                                      className="accent-purple-500"
-                                    />
-                                    {badge}
-                                  </label>
-                                ))}
-                              </div>
-                            </div>
-
-                            <div className="flex gap-2 pt-2">
-                              <button onClick={handleSaveStatus} className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded cursor-pointer transition-colors">Save</button>
-                              <button onClick={() => setIsEditingStatus(false)} className="px-3 py-1.5 bg-transparent border border-obsidian-600 text-slate-300 text-xs font-semibold rounded cursor-pointer">Cancel</button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="space-y-5">
-                            {/* Display Status */}
-                            <div className="flex items-center gap-3 bg-obsidian-800/50 p-3 rounded-xl border border-obsidian-700">
-                              <div className="w-10 h-10 rounded-lg bg-obsidian-700 flex items-center justify-center text-xl shadow-inner">
-                                {user?.statusEmoji || '💭'}
-                              </div>
-                              <div className="flex flex-col">
-                                <span className="text-sm font-medium text-slate-200">Current Status</span>
-                                <span className="text-xs text-slate-400">{user?.customStatusText || "No status set"}</span>
-                              </div>
-                            </div>
-                            
-                            {/* Display Badges */}
-                            <div>
-                              <h4 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Equipped Badges</h4>
-                              <div className="flex flex-wrap gap-2">
-                                {user?.badges && user.badges.length > 0 ? user.badges.map(badge => (
-                                  <div key={badge} className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wide bg-gradient-to-r from-purple-500/20 to-pink-500/20 text-purple-300 border border-purple-500/30 shadow-sm flex items-center gap-1.5">
-                                    {badge === 'Developer' ? '💻' : badge === 'Moderator' ? '🛡️' : badge === 'VIP' ? '💎' : '⭐'} {badge}
-                                  </div>
-                                )) : (
-                                  <span className="text-xs text-slate-500 italic">No badges equipped.</span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </section>
-                    </div>
-
-                    {/* Right grid column */}
-                    <div className="space-y-6">
-                      {/* Top Rooms */}
-                      <section className="glass-panel rounded-2xl p-6">
-                        <div className="flex items-center justify-between mb-5">
-                          <h3 className="text-base font-semibold text-white">Top Rooms</h3>
-                          <button onClick={() => setActiveTab('Rooms')} className="text-xs font-medium text-purple-400 hover:text-purple-300 cursor-pointer">View all</button>
-                        </div>
-                        <div className="space-y-3">
-                          {topRooms.map((room, i) => (
-                            <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-obsidian-800/50 border border-transparent hover:border-obsidian-600 transition-all hover:scale-[1.02] active:scale-[0.98] group cursor-pointer" onClick={() => setActiveTab('Rooms')}>
-                              <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded bg-purple-500/10 text-purple-400 flex items-center justify-center text-sm font-bold">
-                                  <RoomIcon
-                                    roomName={room.name}
-                                    isPrivate={room.isPrivate}
-                                    isVoiceChannel={room.isVoiceChannel}
-                                    size="sm"
-                                    fallbackHashClassName="text-sm font-bold"
-                                  />
-                                </div>
-                                <span className="text-sm font-medium text-slate-200 group-hover:text-white transition-colors">{room.name}</span>
-                              </div>
-                              <span className="text-xs text-slate-500">{room.count}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </section>
-                    </div>
-
+                    <ProfileStatusBadgesCard
+                      statusEmoji={statusEmoji}
+                      setStatusEmoji={setStatusEmoji}
+                      customStatusText={customStatusText}
+                      setCustomStatusText={setCustomStatusText}
+                      userBadges={userBadges}
+                      setUserBadges={setUserBadges}
+                      savedStatusEmoji={user?.statusEmoji}
+                      savedStatusText={user?.customStatusText}
+                      savedBadges={user?.badges || []}
+                      isEditingStatus={isEditingStatus}
+                      setIsEditingStatus={setIsEditingStatus}
+                      onSaveStatus={handleSaveStatus}
+                      onQuickUpdateStatus={handleQuickUpdateStatus}
+                      onToggleBadgeImmediate={handleToggleBadgeImmediate}
+                      roomsCount={roomsCount}
+                      messagesCount={messagesCount}
+                      completionPercentage={profileCompletionPercentage}
+                    />
                   </div>
+
+                  {/* Top Rooms */}
+                  <section className="glass-panel rounded-2xl p-6">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-base font-semibold text-white">Top Rooms</h3>
+                      <button onClick={() => setActiveTab('Rooms')} className="text-xs font-medium text-purple-400 hover:text-purple-300 cursor-pointer">View all</button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {topRooms.map((room, i) => (
+                        <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-obsidian-800/50 border border-white/5 hover:border-purple-500/35 transition-all hover:scale-[1.02] active:scale-[0.98] group cursor-pointer" onClick={() => setActiveTab('Rooms')}>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center text-sm font-bold shrink-0">
+                              <RoomIcon
+                                roomName={room.name}
+                                isPrivate={room.isPrivate}
+                                isVoiceChannel={room.isVoiceChannel}
+                                size="sm"
+                                fallbackHashClassName="text-sm font-bold"
+                              />
+                            </div>
+                            <span className="text-sm font-medium text-slate-200 group-hover:text-white transition-colors truncate">{room.name}</span>
+                          </div>
+                          <span className="text-xs text-slate-500 shrink-0 ml-2">{room.count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
 
                   {/* Recent Activity */}
                   <section className="glass-panel rounded-2xl p-6">
