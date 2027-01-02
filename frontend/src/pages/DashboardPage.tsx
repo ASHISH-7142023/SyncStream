@@ -366,8 +366,8 @@ const DashboardPage: React.FC = () => {
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         
         {/* Top Header */}
-        <header className="h-16 flex items-center justify-between px-6 md:px-8 border-b border-gray-800 bg-bg-main shrink-0">
-          <div className="flex items-center gap-3 flex-1 max-w-xl">
+        <header className="h-16 flex items-center justify-between px-6 border-b border-gray-800 bg-bg-main shrink-0">
+          <div className="flex items-center gap-3 flex-1 max-w-3xl">
             <button 
               onClick={() => setShowMobileSidebar(true)}
               className="md:hidden p-2 text-[#94a3b8] hover:text-white hover:bg-white/5 rounded-lg transition-colors shrink-0 cursor-pointer"
@@ -443,31 +443,31 @@ const DashboardPage: React.FC = () => {
         </header>
 
         {/* Scrollable Dashboard Panel */}
-        <div className="flex-1 overflow-y-auto p-8 custom-scrollbar text-left">
-          <div className="max-w-6xl mx-auto space-y-8">
+        <div className="flex-1 flex flex-col min-h-0 overflow-y-auto px-6 py-5 lg:px-7 lg:py-6 custom-scrollbar text-left">
+          <div className="w-full flex-1 min-h-0 flex flex-col gap-6">
             
             {/* Welcome Row */}
-            <div className="flex items-end justify-between gap-4 animate-fade-in-up">
+            <div className="flex items-end justify-between gap-4 shrink-0 animate-fade-in-up">
               <div>
-                <h1 className="text-3xl sm:text-4xl font-bold mb-2 flex items-center gap-2">Welcome back, {user ? user.username : 'Alex'}! <span className="text-3xl animate-waving-hand origin-bottom-right">👋</span></h1>
+                <h1 className="text-3xl sm:text-4xl font-bold mb-1.5 flex items-center gap-2">Welcome back, {user ? user.username : 'Alex'}! <span className="text-3xl animate-waving-hand origin-bottom-right">👋</span></h1>
                 <p className="text-text-muted text-base">Here's what's happening in your workspace today.</p>
               </div>
               <button 
                 onClick={onOpenCreateModal}
-                className="px-4 py-2.5 bg-accent-purpleLight hover:bg-accent-purple text-white rounded-lg text-base font-medium transition-all flex items-center gap-2 shadow-lg shadow-accent-purple/20 shrink-0 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
+                className="px-5 py-2.5 bg-accent-purpleLight hover:bg-accent-purple text-white rounded-lg text-base font-medium transition-all flex items-center gap-2 shadow-lg shadow-accent-purple/20 shrink-0 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
               >
                 <i className="fa-solid fa-plus text-xs"></i> Create Room
               </button>
             </div>
 
             {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in-up animation-delay-100">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 shrink-0 animate-fade-in-up animation-delay-100">
               {stats.map((stat, i) => (
-                <div key={i} className="bg-bg-card border border-gray-800 rounded-xl p-5 flex items-start gap-4 hover:border-accent-purple/30 hover:scale-[1.03] active:scale-[0.98] transition-all duration-300 hover:shadow-lg hover:shadow-accent-purple/5 cursor-pointer">
+                <div key={i} className="bg-bg-card border border-gray-800 rounded-xl p-5 flex items-start gap-4 hover:border-accent-purple/30 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 hover:shadow-lg hover:shadow-accent-purple/5 cursor-pointer">
                   <div className={`w-12 h-12 rounded-lg flex items-center justify-center shrink-0 ${stat.color} transition-transform duration-300 group-hover:scale-110`}>
                     {stat.icon}
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-base text-text-muted mb-1">{stat.title}</p>
                     <h3 className="text-2xl font-bold mb-1">{stat.value}</h3>
                     <p className="text-sm text-accent-green font-medium flex items-center gap-1">
@@ -479,10 +479,10 @@ const DashboardPage: React.FC = () => {
             </div>
 
             {/* 2 Column Details Section */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in-up animation-delay-200">
+            <div className="flex-1 min-h-[420px] grid grid-cols-1 lg:grid-cols-12 gap-6 animate-fade-in-up animation-delay-200">
               
               {/* Recent Activity */}
-              <div className="lg:col-span-2 bg-bg-card border border-gray-800 rounded-xl flex flex-col h-[500px]">
+              <div className="lg:col-span-8 bg-bg-card border border-gray-800 rounded-xl flex flex-col min-h-0">
                 <div className="p-5 border-b border-gray-800 flex items-center justify-between shrink-0">
                   <div className="flex items-center gap-2.5">
                     <h2 className="font-semibold text-lg">Recent Activity</h2>
@@ -558,7 +558,7 @@ const DashboardPage: React.FC = () => {
               </div>
 
               {/* Right panel: shortcuts and status */}
-              <div className="flex flex-col gap-6 h-[500px]">
+              <div className="lg:col-span-4 flex flex-col gap-6 min-h-0">
                 
                 {/* Your Rooms list */}
                 <div className="bg-bg-card border border-gray-800 rounded-xl flex flex-col flex-1 min-h-0">
@@ -567,7 +567,7 @@ const DashboardPage: React.FC = () => {
                     <button onClick={() => navigate('/rooms')} className="text-sm text-accent-purpleLight hover:text-accent-purple transition-colors cursor-pointer">View all</button>
                   </div>
                   <div className="flex-grow overflow-y-auto p-3 space-y-1 scrollbar-thin">
-                    {filteredRooms.slice(0, 5).map((room, idx) => {
+                    {filteredRooms.slice(0, 8).map((room, idx) => {
                       const colorClass = roomColors[idx % roomColors.length];
                       return (
                         <div 
