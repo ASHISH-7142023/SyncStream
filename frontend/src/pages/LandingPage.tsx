@@ -248,24 +248,24 @@ const LandingPage: React.FC = () => {
                   countLabel="10K+"
                   avatarUrls={[
                     {
-                      imageUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&h=100&q=80',
+                      avatar: 'portrait:eager-fox:#60A5FA',
+                      username: 'Alex Johnson',
                       alt: 'Alex Johnson',
-                      fallbackText: 'AJ',
                     },
                     {
-                      imageUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&h=100&q=80',
+                      avatar: 'portrait:mint-zen:#34D399',
+                      username: 'Sarah Wilson',
                       alt: 'Sarah Wilson',
-                      fallbackText: 'SW',
                     },
                     {
-                      imageUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&h=100&q=80',
+                      avatar: 'portrait:spark-zev:#FBBF24',
+                      username: 'David Brown',
                       alt: 'David Brown',
-                      fallbackText: 'DB',
                     },
                     {
-                      imageUrl: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=100&h=100&q=80',
+                      avatar: 'portrait:velvet-kai:#A78BFA',
+                      username: 'Emily Davis',
                       alt: 'Emily Davis',
-                      fallbackText: 'ED',
                     },
                   ]}
                 />

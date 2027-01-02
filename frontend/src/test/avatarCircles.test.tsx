@@ -45,4 +45,20 @@ describe('AvatarCircles', () => {
 
     expect(screen.getByText('BS')).toBeInTheDocument();
   });
+
+  it('renders comic portrait SVG avatars when portrait tokens are supplied', () => {
+    render(
+      <AvatarCircles
+        numPeople={12}
+        avatarUrls={[
+          { avatar: 'portrait:mint-zen:#34D399', username: 'Sarah Wilson', alt: 'Sarah Wilson' },
+          { avatar: 'portrait:turbo-jay:#60A5FA', username: 'David Brown', alt: 'David Brown' },
+        ]}
+      />
+    );
+
+    expect(screen.getByRole('img', { name: 'Mint Zen' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Turbo Jay' })).toBeInTheDocument();
+    expect(screen.getByText('+12')).toBeInTheDocument();
+  });
 });

@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { cn } from '../../lib/utils';
+import UserAvatar from './UserAvatar';
+import { isImageAvatarUrl } from '../../utils/portraitAvatars';
 
 export interface Avatar {
-  imageUrl: string;
+  imageUrl?: string;
+  avatar?: string;
+  username?: string;
   profileUrl?: string;
   alt?: string;
   fallbackText?: string;
@@ -19,7 +23,7 @@ export interface AvatarCirclesProps {
   numPeople?: number;
   /** Optional custom label for the trailing circle (defaults to `+{numPeople}`). */
   countLabel?: string;
-  /** List of avatars with image URL, optional profile URL, and optional alt. */
+  /** List of avatars with image URL or comic portrait token, optional profile URL, and optional alt. */
   avatarUrls: Avatar[];
 }
 
@@ -56,8 +60,19 @@ export const AvatarCircles = ({
     <div className={cn('z-10 flex items-center -space-x-4 rtl:space-x-reverse', className)}>
       {avatarUrls.map((url, index) => {
         const altText = url.alt ?? `Avatar ${index + 1}`;
+        const portraitToken = url.avatar || (url.imageUrl && !isImageAvatarUrl(url.imageUrl) ? url.imageUrl : undefined);
+        const shouldRenderPortrait = Boolean(portraitToken) || !url.imageUrl;
         const hasFailed = Boolean(failedImages[index]);
-        const itemContent = hasFailed ? (
+        const itemContent = shouldRenderPortrait ? (
+          <UserAvatar
+            username={url.username || altText}
+            avatar={portraitToken}
+            className={cn(
+              'h-10 w-10 rounded-full border-2 border-[#050614] shrink-0 bg-[#1b2336]',
+              avatarClassName
+            )}
+          />
+        ) : hasFailed ? (
           <div
             role="img"
             aria-label={altText}
@@ -92,7 +107,7 @@ export const AvatarCircles = ({
 
         return url.profileUrl ? (
           <a
-            key={`${url.profileUrl}-${url.imageUrl}-${index}`}
+            key={`${url.profileUrl}-${url.imageUrl || url.avatar || altText}-${index}`}
             className={wrapperClass}
             href={url.profileUrl}
             target="_blank"
@@ -101,7 +116,7 @@ export const AvatarCircles = ({
             {itemContent}
           </a>
         ) : (
-          <div key={`${url.imageUrl}-${index}`} className={wrapperClass}>
+          <div key={`${url.imageUrl || url.avatar || altText}-${index}`} className={wrapperClass}>
             {itemContent}
           </div>
         );
